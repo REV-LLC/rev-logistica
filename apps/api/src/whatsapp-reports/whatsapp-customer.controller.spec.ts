@@ -15,6 +15,9 @@ describe('Customer chat access', () => {
     detail: jest.fn().mockResolvedValue({}),
     review: jest.fn().mockResolvedValue({ ok: true }),
     assertCustomerPhone: jest.fn(),
+    updates: jest
+      .fn()
+      .mockResolvedValue({ messages: [], cursor: 'empty', pendingChats: 0 }),
   };
   beforeAll(async () => {
     const m = await Test.createTestingModule({
@@ -178,6 +181,44 @@ describe('Customer chat access', () => {
         .expect(403);
       await request(app.getHttpServer())
         .get('/whatsapp-customers/573001234567/office-messages')
+        .set('x-role', role)
+        .expect(403);
+    },
+  );
+  it.each(['ADMIN', 'OFFICE'])(
+    'allows %s to upload an explicit attachment and read the update feed',
+    async (role) => {
+      await request(app.getHttpServer())
+        .post('/whatsapp-customers/573001234567/media')
+        .set('x-role', role)
+        .field('id', '11111111-2222-4333-8444-555555555555')
+        .field('text', '')
+        .attach('file', Buffer.from('%PDF-1.7 QA'), 'Contrato.pdf')
+        .expect(201);
+      await request(app.getHttpServer())
+        .get('/whatsapp-customers/updates')
+        .set('x-role', role)
+        .expect(200);
+      expect(service.updates).toHaveBeenCalled();
+    },
+  );
+  it.each(['DRIVER', 'OPERATOR', 'EMPLOYEE', 'WAREHOUSE_TABLET'])(
+    'denies %s uploads, attachments and message notifications',
+    async (role) => {
+      await request(app.getHttpServer())
+        .post('/whatsapp-customers/573001234567/media')
+        .set('x-role', role)
+        .field('id', '11111111-2222-4333-8444-555555555555')
+        .attach('file', Buffer.from('%PDF-1.7 QA'), 'Contrato.pdf')
+        .expect(403);
+      await request(app.getHttpServer())
+        .get(
+          '/whatsapp-customers/573001234567/office-messages/11111111-2222-4333-8444-555555555555/attachment',
+        )
+        .set('x-role', role)
+        .expect(403);
+      await request(app.getHttpServer())
+        .get('/whatsapp-customers/updates')
         .set('x-role', role)
         .expect(403);
     },

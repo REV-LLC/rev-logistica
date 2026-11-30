@@ -1,4 +1,5 @@
 "use client";
+import OfficeAttachment from "./OfficeAttachment";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -215,6 +216,11 @@ export default function CustomerWhatsappPage() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("search");
     if (q) setSearch(q.slice(0, 100));
+    const chat = new URLSearchParams(window.location.search).get("chat");
+    if (chat && /^\d{10,15}$/.test(chat)) {
+      setSearch(chat);
+      setSelected(chat);
+    }
   }, []);
   const [allowed, setAllowed] = useState<boolean | null>(null),
     [listing, setListing] = useState<Listing | null>(null),
@@ -719,6 +725,13 @@ export default function CustomerWhatsappPage() {
                             <Text size="sm" className={styles.messageText}>
                               {m.text}
                             </Text>
+                            {["image", "document"].includes(m.type ?? "") && (
+                              <OfficeAttachment
+                                key={m.id}
+                                phone={detail.phone}
+                                message={m}
+                              />
+                            )}
                             <Text
                               size="xs"
                               c={

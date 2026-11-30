@@ -1,3 +1,4 @@
+import type { OfficeMedia } from './whatsapp-office-media';
 import {
   DOCUMENT_EXTENSIONS,
   MAX_DOCUMENT_BYTES,
@@ -83,6 +84,74 @@ export class WhatsappCloudService {
       const error = new Error('WhatsApp did not confirm the send') as Error & {
         rejected?: boolean;
       };
+      error.rejected = response.status >= 400 && response.status < 500;
+      throw error;
+    }
+    const result = (await response.json()) as { messages?: { id?: string }[] };
+    const id = result.messages?.[0]?.id;
+    if (!id || id.length > 250)
+      throw new Error('Missing WhatsApp send confirmation');
+    return id;
+  }
+  async uploadOfficeMedia(media: OfficeMedia) {
+    const config = this.config(),
+      form = new FormData();
+    form.append('messaging_product', 'whatsapp');
+    form.append('type', media.mime);
+    form.append(
+      'file',
+      new Blob([new Uint8Array(media.buffer)], { type: media.mime }),
+      media.filename,
+    );
+    const response = await fetch(
+      `${config.base}/${config.phoneNumberId}/media`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${config.token}` },
+        body: form,
+        signal: AbortSignal.timeout(30000),
+        redirect: 'error',
+      },
+    );
+    if (!response.ok) throw new Error('WhatsApp no pudo cargar el adjunto.');
+    const data = (await response.json()) as { id?: string };
+    if (!/^\d{1,100}$/.test(data.id ?? ''))
+      throw new Error('WhatsApp no confirmó el archivo.');
+    return data.id!;
+  }
+  async sendOfficeMedia(
+    phone: string,
+    text: string,
+    media: OfficeMedia,
+    mediaId: string,
+  ) {
+    const config = this.config();
+    const response = await fetch(
+      `${config.base}/${config.phoneNumberId}/messages`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${config.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          to: phone,
+          type: media.type,
+          [media.type]: {
+            id: mediaId,
+            ...(text ? { caption: text } : {}),
+            ...(media.type === 'document' ? { filename: media.filename } : {}),
+          },
+        }),
+        signal: AbortSignal.timeout(15000),
+        redirect: 'error',
+      },
+    );
+    if (!response.ok) {
+      const error = new Error(
+        'WhatsApp did not confirm the attachment send',
+      ) as Error & { rejected?: boolean };
       error.rejected = response.status >= 400 && response.status < 500;
       throw error;
     }

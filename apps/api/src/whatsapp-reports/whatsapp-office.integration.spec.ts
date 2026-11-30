@@ -24,7 +24,12 @@ if (url) {
         },
       },
     });
-    const cloud = { sendOfficeText: jest.fn(), reply: jest.fn() },
+    const cloud = {
+        sendOfficeText: jest.fn(),
+        reply: jest.fn(),
+        uploadOfficeMedia: jest.fn(),
+        sendOfficeMedia: jest.fn(),
+      },
       customers = new WhatsappCustomerService(prisma, {} as any),
       office = new WhatsappOfficeService(prisma, customers, cloud as any);
     const original = { ...process.env };
@@ -51,6 +56,10 @@ if (url) {
       process.env = original;
     });
     beforeEach(async () => {
+      cloud.uploadOfficeMedia.mockReset().mockResolvedValue('445566');
+      cloud.sendOfficeMedia
+        .mockReset()
+        .mockResolvedValue(`wamid.media.${randomUUID()}`);
       cloud.sendOfficeText
         .mockReset()
         .mockResolvedValue(`wamid.${randomUUID()}`);
@@ -78,6 +87,98 @@ if (url) {
           sentAt: new Date(),
         },
       });
+    });
+    it('requires complete attachment metadata in the database', async () => {
+      await expect(
+        prisma.whatsappOfficeMessage.create({
+          data: {
+            phone,
+            phoneNumberId: 'qa-office',
+            actorUserId: userId,
+            actorName: 'Oficina',
+            text: '',
+            type: 'document',
+            mediaFilename: 'Contrato.pdf',
+            mimeType: 'application/pdf',
+            mediaSha256: 'a'.repeat(64),
+            mediaSize: null,
+          },
+        }),
+      ).rejects.toThrow();
+    });
+    it('sends an attachment once, with optional caption, audit and a paused bot', async () => {
+      const buffer = Buffer.from('%PDF-1.7 QA'),
+        file = {
+          buffer,
+          size: buffer.length,
+          mimetype: 'application/pdf',
+          originalname: 'Contrato.pdf',
+        },
+        id = randomUUID();
+      const result = await office.send(phone, '', id, userId, file);
+      expect(result.status).toBe('SENT');
+      expect(result.type).toBe('document');
+      expect(result.mediaAvailable).toBe(true);
+      expect(result).not.toHaveProperty('mediaId');
+      expect(result).not.toHaveProperty('mediaSha256');
+      expect(result.mediaFilename).toBe('Contrato.pdf');
+      await office.send(phone, '', id, userId, file);
+      expect(cloud.uploadOfficeMedia).toHaveBeenCalledTimes(1);
+      expect(cloud.sendOfficeMedia).toHaveBeenCalledTimes(1);
+      expect(cloud.sendOfficeText).not.toHaveBeenCalled();
+      await expect(
+        office.send(phone, '', id, userId, {
+          ...file,
+          buffer: Buffer.from('%PDF-1.7 other'),
+        }),
+      ).rejects.toThrow('otro mensaje');
+      expect(
+        (
+          await prisma.whatsappCustomerChat.findUniqueOrThrow({
+            where: { phone },
+          })
+        ).paused,
+      ).toBe(true);
+      expect(
+        (await customers.detail(phone)).officeMessages.find((m) => m.id === id)
+          ?.mediaAvailable,
+      ).toBe(true);
+    });
+    it('never sends if upload fails, and never repeats an uncertain attachment send', async () => {
+      const buffer = Buffer.from('%PDF-1.7 QA'),
+        file = {
+          buffer,
+          size: buffer.length,
+          mimetype: 'application/pdf',
+          originalname: 'Contrato.pdf',
+        };
+      cloud.uploadOfficeMedia.mockRejectedValueOnce(new Error('upload failed'));
+      const first = await office.send(phone, '', randomUUID(), userId, file);
+      expect(first.status).toBe('FAILED');
+      expect(cloud.sendOfficeMedia).not.toHaveBeenCalled();
+      cloud.sendOfficeMedia.mockRejectedValueOnce(new Error('connection lost'));
+      const id = randomUUID();
+      expect(
+        (await office.send(phone, 'Descripción', id, userId, file)).status,
+      ).toBe('UNCERTAIN');
+      await office.send(phone, 'Descripción', id, userId, file);
+      expect(cloud.sendOfficeMedia).toHaveBeenCalledTimes(1);
+    });
+    it('does not upload an attachment outside the 24 hour window', async () => {
+      await prisma.whatsappInboundMessage.updateMany({
+        where: { phone },
+        data: { sentAt: new Date(Date.now() - 25 * 3600000) },
+      });
+      const buffer = Buffer.from('%PDF-1.7 QA');
+      await expect(
+        office.send(phone, '', randomUUID(), userId, {
+          buffer,
+          size: buffer.length,
+          mimetype: 'application/pdf',
+          originalname: 'Contrato.pdf',
+        }),
+      ).rejects.toThrow('24 horas');
+      expect(cloud.uploadOfficeMedia).not.toHaveBeenCalled();
     });
     it('persists author and text, pauses the bot and suppresses its pending summary before sending', async () => {
       const before = await prisma.whatsappCustomerRequest.count({

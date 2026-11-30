@@ -1,4 +1,9 @@
 import {
+  officeMessageSelect,
+  presentOfficeMessage,
+} from './whatsapp-office-message';
+import { prepareOfficeMedia, OfficeUpload } from './whatsapp-office-media';
+import {
   BadRequestException,
   ConflictException,
   Injectable,
@@ -11,17 +16,6 @@ import {
   customerChannelEnabled,
 } from './whatsapp-customer.service';
 import { WhatsappCloudService } from './whatsapp-cloud.service';
-export const officeMessageSelect = {
-  id: true,
-  text: true,
-  actorName: true,
-  status: true,
-  error: true,
-  createdAt: true,
-  sentAt: true,
-  deliveredAt: true,
-  readAt: true,
-} as const;
 @Injectable()
 export class WhatsappOfficeService {
   constructor(
@@ -54,16 +48,29 @@ export class WhatsappOfficeService {
       select: officeMessageSelect,
     });
     return {
-      messages: rows.slice(0, 50).reverse(),
+      messages: rows.slice(0, 50).reverse().map(presentOfficeMessage),
       before: rows.length > 50 ? rows[49].id : null,
     };
   }
-  async send(phone: string, text: string, id: string, userId: string) {
+  async send(
+    phone: string,
+    text: string,
+    id: string,
+    userId: string,
+    file?: OfficeUpload,
+  ) {
     await this.customers.assertCustomerPhone(phone);
     text = text.trim();
-    if (!text || text.length > 4000)
+    const media:
+      | (Awaited<ReturnType<typeof prepareOfficeMedia>> & {
+          providerId?: string;
+        })
+      | null = file ? await prepareOfficeMedia(file) : null;
+    if ((!text && !media) || text.length > (media ? 1024 : 4000))
       throw new BadRequestException(
-        'Escribe un mensaje de hasta 4000 caracteres.',
+        media
+          ? 'La descripción del adjunto admite hasta 1024 caracteres.'
+          : 'Escribe un mensaje de hasta 4000 caracteres.',
       );
     const existing = await this.prisma.whatsappOfficeMessage.findUnique({
       where: { id },
@@ -72,14 +79,20 @@ export class WhatsappOfficeService {
       if (
         existing.phone !== phone ||
         existing.actorUserId !== userId ||
-        existing.text !== text
+        existing.text !== text ||
+        existing.type !== (media?.type ?? 'text') ||
+        existing.mediaSha256 !== (media?.sha256 ?? null) ||
+        existing.mediaFilename !== (media?.filename ?? null)
       )
         throw new ConflictException(
           'Esta solicitud ya corresponde a otro mensaje.',
         );
-      const { providerMessageId, actorUserId, phoneNumberId, ...safe } =
-        existing;
-      return safe;
+      return presentOfficeMessage(
+        await this.prisma.whatsappOfficeMessage.findUniqueOrThrow({
+          where: { id },
+          select: officeMessageSelect,
+        }),
+      );
     }
     if (
       !customerChannelEnabled() ||
@@ -121,7 +134,7 @@ export class WhatsappOfficeService {
         where: { phone, leaseUntil: { lte: new Date() } },
         data: {
           leaseToken: token,
-          leaseUntil: new Date(Date.now() + 60000),
+          leaseUntil: new Date(Date.now() + 120000),
           paused: true,
           awaitingConfirmation: false,
           confirmationMessageId: null,
@@ -152,6 +165,11 @@ export class WhatsappOfficeService {
               ? 'Administración'
               : 'Oficina',
           text,
+          type: media?.type ?? 'text',
+          mediaFilename: media?.filename ?? null,
+          mimeType: media?.mime ?? null,
+          mediaSha256: media?.sha256 ?? null,
+          mediaSize: media?.size ?? null,
           status: 'SENDING',
         },
         select: officeMessageSelect,
@@ -159,8 +177,33 @@ export class WhatsappOfficeService {
     });
     try {
       let providerMessageId: string;
+      if (media) {
+        try {
+          const mediaId = await this.cloud.uploadOfficeMedia(media);
+          await this.prisma.whatsappOfficeMessage.update({
+            where: { id },
+            data: { mediaId },
+          });
+          media.providerId = mediaId;
+        } catch {
+          return presentOfficeMessage(
+            await this.prisma.whatsappOfficeMessage.update({
+              where: { id },
+              data: { status: 'FAILED', error: 'MEDIA_UPLOAD_FAILED' },
+              select: officeMessageSelect,
+            }),
+          );
+        }
+      }
       try {
-        providerMessageId = await this.cloud.sendOfficeText(phone, text);
+        providerMessageId = media
+          ? await this.cloud.sendOfficeMedia(
+              phone,
+              text,
+              media,
+              media.providerId!,
+            )
+          : await this.cloud.sendOfficeText(phone, text);
       } catch (error) {
         const rejected = !!(
           error &&
@@ -168,25 +211,29 @@ export class WhatsappOfficeService {
           'rejected' in error &&
           error.rejected === true
         );
-        return await this.prisma.whatsappOfficeMessage.update({
-          where: { id },
+        return presentOfficeMessage(
+          await this.prisma.whatsappOfficeMessage.update({
+            where: { id },
+            data: {
+              status: rejected ? 'FAILED' : 'UNCERTAIN',
+              error: rejected ? 'META_REJECTED' : 'SEND_UNCONFIRMED',
+            },
+            select: officeMessageSelect,
+          }),
+        );
+      }
+      return presentOfficeMessage(
+        await this.prisma.whatsappOfficeMessage.update({
+          where: { id: prepared.id },
           data: {
-            status: rejected ? 'FAILED' : 'UNCERTAIN',
-            error: rejected ? 'META_REJECTED' : 'SEND_UNCONFIRMED',
+            status: 'SENT',
+            providerMessageId,
+            sentAt: new Date(),
+            error: null,
           },
           select: officeMessageSelect,
-        });
-      }
-      return await this.prisma.whatsappOfficeMessage.update({
-        where: { id: prepared.id },
-        data: {
-          status: 'SENT',
-          providerMessageId,
-          sentAt: new Date(),
-          error: null,
-        },
-        select: officeMessageSelect,
-      });
+        }),
+      );
     } finally {
       await this.prisma.whatsappCustomerChat.updateMany({
         where: { phone, leaseToken: token },

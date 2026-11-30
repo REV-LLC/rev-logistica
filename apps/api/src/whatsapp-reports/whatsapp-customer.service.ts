@@ -1,3 +1,8 @@
+import { isUUID } from 'class-validator';
+import {
+  officeMessageSelect,
+  presentOfficeMessage,
+} from './whatsapp-office-message';
 import { contactGreeting, sameBusinessDay } from './whatsapp-greeting';
 import {
   BadRequestException,
@@ -40,6 +45,102 @@ export class WhatsappCustomerService {
           .filter((p): p is string => !!p),
       ),
     ];
+  }
+  async updates(after?: string) {
+    if (
+      !customerChannelEnabled() ||
+      process.env.WHATSAPP_REPORTS_ENABLED !== 'true'
+    )
+      return {
+        enabled: false,
+        messages: [],
+        cursor: after ?? 'empty',
+        pendingChats: 0,
+        hasMore: false,
+      };
+    if (after && after !== 'empty' && !isUUID(after))
+      throw new BadRequestException('Cursor inválido');
+    const phoneNumberId =
+      process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || 'not-configured';
+    const employees = await this.employeePhones();
+    const base = {
+      phoneNumberId,
+      employeeId: null,
+      ...(employees.length ? { phone: { notIn: employees } } : {}),
+    };
+    const exclusion = employees.length
+      ? Prisma.sql`AND m."phone" NOT IN (${Prisma.join(employees)})`
+      : Prisma.empty;
+    const pending = await this.prisma.$queryRaw<{ count: number }[]>(
+      Prisma.sql`SELECT COUNT(DISTINCT m."phone")::int AS count FROM "WhatsappInboundMessage" m LEFT JOIN "WhatsappCustomerChat" c ON c."phone"=m."phone" WHERE m."phoneNumberId"=${phoneNumberId} AND m."employeeId" IS NULL ${exclusion} AND (c."reviewedThrough" IS NULL OR m."createdAt">c."reviewedThrough")`,
+    );
+    if (!after) {
+      const latest = await this.prisma.whatsappInboundMessage.findFirst({
+        where: base,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { id: true },
+      });
+      return {
+        enabled: true,
+        messages: [],
+        cursor: latest?.id ?? 'empty',
+        pendingChats: pending[0]?.count ?? 0,
+        hasMore: false,
+      };
+    }
+    const cursor =
+      after === 'empty'
+        ? null
+        : await this.prisma.whatsappInboundMessage.findFirst({
+            where: { id: after, phoneNumberId },
+            select: { id: true, createdAt: true },
+          });
+    if (after !== 'empty' && !cursor)
+      throw new ConflictException(
+        'El punto de lectura ya no está disponible. Actualiza los avisos.',
+      );
+    const rows = await this.prisma.whatsappInboundMessage.findMany({
+      where: {
+        ...base,
+        ...(cursor
+          ? {
+              OR: [
+                { createdAt: { gt: cursor.createdAt } },
+                { createdAt: cursor.createdAt, id: { gt: cursor.id } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 51,
+      select: { id: true, phone: true, type: true, createdAt: true },
+    });
+    const visible = rows.slice(0, 50),
+      phones = [...new Set(visible.map((m) => m.phone))];
+    const chats = phones.length
+      ? await this.prisma.whatsappCustomerChat.findMany({
+          where: { phone: { in: phones } },
+          select: { phone: true, contactName: true, draft: true },
+        })
+      : [];
+    const names = new Map(
+      chats.map((c) => [
+        c.phone,
+        c.contactName ||
+          (c.draft as { contactName?: string | null })?.contactName ||
+          null,
+      ]),
+    );
+    return {
+      enabled: true,
+      messages: visible.map((m) => ({
+        ...m,
+        contactName: names.get(m.phone)?.slice(0, 80) ?? null,
+      })),
+      cursor: visible.at(-1)?.id ?? after,
+      pendingChats: pending[0]?.count ?? 0,
+      hasMore: rows.length > 50,
+    };
   }
   async assertCustomerPhone(phone: string) {
     if (
@@ -497,17 +598,7 @@ export class WhatsappCustomerService {
           where: { phone },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: 51,
-          select: {
-            id: true,
-            text: true,
-            actorName: true,
-            status: true,
-            error: true,
-            createdAt: true,
-            sentAt: true,
-            deliveredAt: true,
-            readAt: true,
-          },
+          select: officeMessageSelect,
         }),
         this.prisma.whatsappInboundMessage.findFirst({
           where: {
@@ -552,7 +643,10 @@ export class WhatsappCustomerService {
       })),
       before: messages.length > 100 ? visible[0].id : null,
       requests,
-      officeMessages: officeRows.slice(0, 50).reverse(),
+      officeMessages: officeRows
+        .slice(0, 50)
+        .reverse()
+        .map(presentOfficeMessage),
       officeBefore: officeRows.length > 50 ? officeRows[49].id : null,
       replyWindowEndsAt: latestInbound
         ? new Date(latestInbound.sentAt.getTime() + 24 * 3600000).toISOString()
