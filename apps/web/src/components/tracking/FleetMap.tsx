@@ -60,7 +60,7 @@ export default function FleetMap({ mapboxToken, fleet, selectedId, history, jour
  useEffect(() => {
   if (!ready || !map.current || !library.current) return;
   const instance = map.current, lib = library.current, needed = new Set<string>();
-  const upsert = (key: string, point: Point, label: string, color: string, kind: 'truck' | 'place' | 'boundary', click: () => void, animate = false, stale = false, badge?: string) => {
+  const upsert = (key: string, point: Point, label: string, color: string, kind: 'truck' | 'place' | 'boundary', click: () => void, animate = false, stale = false, badge?: string, logoUrl?: string | null) => {
    needed.add(key); let pin = pins.current.get(key);
    if (!pin) {
     const element = document.createElement('div');
@@ -77,7 +77,12 @@ export default function FleetMap({ mapboxToken, fleet, selectedId, history, jour
    const button = document.createElement('button'); button.type = 'button'; button.className = `${classes.badge} ${kind === 'truck' && key === `device-${selectedId}` ? classes.selected : ''}`;
    button.setAttribute('aria-label', kind === 'truck' ? `Ver camión ${label}` : label); button.onclick = click;
    if (kind === 'truck') button.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 5h11v12H3zM14 9h4l3 4v4h-7M6 17a2 2 0 1 0 4 0M16 17a2 2 0 1 0 4 0"/></svg>';
-   else button.textContent = badge || 'P';
+   else if (kind === 'place' && logoUrl && /^https:\/\//i.test(logoUrl)) {
+    button.classList.add(classes.providerBadge); current.element.classList.add(classes.providerPin);
+    const img = document.createElement('img'); img.src = logoUrl; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.className = classes.providerLogo;
+    img.onerror = () => { if (!current.element.contains(button)) return; button.replaceChildren(document.createTextNode(badge || 'P')); button.classList.remove(classes.providerBadge); current.element.classList.remove(classes.providerPin); };
+    button.append(img);
+   } else { button.textContent = badge || 'P'; current.element.classList.remove(classes.providerPin); }
    const text = document.createElement('span'); text.className = classes.label; text.textContent = label; text.title = label; button.title = label;
    current.element.replaceChildren(button, text);
    if (current.frame !== null) cancelAnimationFrame(current.frame); current.frame = null;
@@ -94,7 +99,7 @@ export default function FleetMap({ mapboxToken, fleet, selectedId, history, jour
    upsert(`device-${device.id}`, position, device.name, assetColor(device.id), 'truck', () => callbacks.current.onSelect(device.id), animate, Boolean(position.historical) || gpsAge(position).seconds > 90);
    previous.current.set(device.id, position);
   }
-  for (const place of fleet?.places || []) upsert(`place-${place.id}`, place, place.approximate ? `${place.name} · ubicación aproximada` : place.name, place.approximate ? '#b45309' : place.siteType === 'secondary' ? '#c2410c' : '#1971c2', 'place', () => { callbacks.current.onStopFollowing(); instance.easeTo({ center: [place.longitude, place.latitude] }); }, false, false, place.approximate ? '?' : place.siteType === 'primary' ? '1' : place.siteType === 'secondary' ? '2' : 'P');
+  for (const place of fleet?.places || []) upsert(`place-${place.id}`, place, place.approximate ? `${place.name} · ubicación aproximada` : place.name, place.approximate ? '#b45309' : place.siteType === 'secondary' ? '#c2410c' : '#1971c2', 'place', () => { callbacks.current.onStopFollowing(); instance.easeTo({ center: [place.longitude, place.latitude] }); }, false, false, place.approximate ? '?' : place.siteType === 'primary' ? '1' : place.siteType === 'secondary' ? '2' : 'P', place.logoUrl);
   for (const journey of journeys || []) {
    const ends = [{ kind: 'start', point: journey.start, label: journey.startReason === 'window' ? 'Primer GPS' : 'Inicio' }, ...(journey.endReason === 'pause' ? [{ kind: 'end', point: journey.end, label: 'Fin' }] : [])];
    for (const end of ends) upsert(`${journey.id}:${end.kind}`, end.point, `${end.label} · ${localTime(end.point.reportedAt)}`, end.kind === 'start' ? '#059669' : '#dc2626', 'boundary', () => { callbacks.current.onStopFollowing(); instance.easeTo({ center: [end.point.longitude, end.point.latitude] }); }, false, false, end.kind === 'start' ? 'I' : 'F');

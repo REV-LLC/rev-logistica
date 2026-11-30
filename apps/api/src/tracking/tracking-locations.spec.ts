@@ -4,7 +4,7 @@ describe('Customer point synchronization',()=>{
  let rows:any[],prisma:any,fetcher:jest.SpyInstance;
  beforeEach(()=>{
   rows=[];
-  prisma={customer:{findMany:jest.fn().mockResolvedValue([{name:'Cliente',billingAddress:'Carrera 22 #5a-07, Cali'}])},worksite:{findMany:jest.fn().mockResolvedValue([])},trackingAddressLocation:{
+  prisma={owner:{findMany:jest.fn().mockResolvedValue([])},customer:{findMany:jest.fn().mockResolvedValue([{name:'Cliente',billingAddress:'Carrera 22 #5a-07, Cali'}])},worksite:{findMany:jest.fn().mockResolvedValue([])},trackingAddressLocation:{
    createMany:jest.fn(async({data})=>{for(const r of data)if(!rows.some(x=>x.key===r.key))rows.push({...r,status:'pending',latitude:null,longitude:null,attempts:0});}),
    findMany:jest.fn(async()=>rows),
    findUnique:jest.fn(async({where})=>rows.find(r=>r.key===where.key)),

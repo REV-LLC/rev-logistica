@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-export type AddressSource = { address: string; name: string; latitude?: number | null; longitude?: number | null };
-export type AddressGroup = { key: string; address: string; names: string[]; latitude: number | null; longitude: number | null };
+export type ProviderBrand = { id:string; name:string; logoUrl:string };
+export type AddressSource = { provider?:ProviderBrand|null; address: string; name: string; latitude?: number | null; longitude?: number | null };
+export type AddressGroup = { providers:ProviderBrand[]; key: string; address: string; names: string[]; latitude: number | null; longitude: number | null };
 export function normalizedAddress(value: string) {
  return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
   .replace(/\b(CRA|CR|KR|KRA)\b/g,'CARRERA').replace(/\b(CL|CLL)\b/g,'CALLE')
@@ -17,7 +18,8 @@ export function groupAddresses(sources: AddressSource[]): AddressGroup[] {
   if (!normalized || !source.name?.trim()) continue;
   const key = createHash('sha256').update(`CO:${normalized}`).digest('hex');
   let group = groups.get(key);
-  if (!group) { group = { key, address, names:[], latitude:null, longitude:null }; groups.set(key,group); }
+  if (!group) { group = { key, address, names:[], providers:[], latitude:null, longitude:null }; groups.set(key,group); }
+  if (source.provider && !group.providers.some(p=>p.id===source.provider!.id)) group.providers.push(source.provider);
   if (!group.names.includes(source.name.trim())) group.names.push(source.name.trim());
   if (usableLocation(source.latitude, source.longitude)) { group.latitude = source.latitude!; group.longitude = source.longitude!; }
  }
@@ -69,7 +71,8 @@ export function customerMapPlaces(groups: AddressGroup[], rows: {key:string;stat
   const row = stored.get(group.key);
   const point = usableLocation(group.latitude,group.longitude) ? group : row && row.status==='located' ? row : null;
   if (!point || !usableLocation(point.latitude,point.longitude)) return [];
-  return [{id:-(parseInt(group.key.slice(0,12),16)+1), name:group.names.join(' · '), address:group.address,
+  const provider=group.providers.length===1 ? group.providers[0] : null;
+  return [{providerId:provider?.id ?? null,logoUrl:provider?.logoUrl ?? null,id:-(parseInt(group.key.slice(0,12),16)+1), name:[...new Set(group.names.flatMap(name=>name.split(' · ')))].join(' · '), address:group.address,
    latitude:point.latitude!,longitude:point.longitude!,radiusMeters:50,siteType:'customer',approximate:point===row && row.status==='needs_review'}];
  });
 }
@@ -80,6 +83,7 @@ export function mergeCustomerPlaces(places: ReturnType<typeof customerMapPlaces>
   const key=`${place.latitude.toFixed(6)}:${place.longitude.toFixed(6)}`;
   const previous=points.get(key);
   if (!previous) { points.set(key,{...place}); continue; }
+  if (previous.providerId!==place.providerId) { previous.providerId=null; previous.logoUrl=null; }
   previous.id=Math.min(previous.id,place.id);
   previous.name=[...new Set([...previous.name.split(' · '),...place.name.split(' · ')])].join(' · ');
   previous.approximate ||= place.approximate;

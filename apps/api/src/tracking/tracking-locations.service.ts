@@ -1,3 +1,4 @@
+import { providerBrand } from './tracking-provider-brand';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { TrackingAddressStoreService } from './tracking-address-store.service';
@@ -25,14 +26,15 @@ export class TrackingLocationsService implements OnModuleInit, OnModuleDestroy {
    // expired geometry and refresh only through the shared recovery pipeline.
    await this.prisma.trackingAddressLocation.updateMany({where:{provider:'google-address-validation',expiresAt:{lte:new Date()}},
     data:{status:'pending',latitude:null,longitude:null,resolvedAddress:null,expiresAt:null,attempts:0}});
-   const [customers, worksites] = await Promise.all([
-    this.prisma.customer.findMany({where:{active:true,billingAddress:{not:null}},select:{name:true,billingAddress:true}}),
+   const [customers, worksites, providers] = await Promise.all([
+    this.prisma.customer.findMany({where:{active:true,billingAddress:{not:null}},select:{name:true,nitOrId:true,billingAddress:true}}),
     this.prisma.worksite.findMany({where:{active:true,address:{not:null},customerWorksites:{some:{active:true,customer:{active:true}}}},
-     select:{name:true,address:true,attendanceLatitude:true,attendanceLongitude:true,customerWorksites:{where:{active:true,customer:{active:true}},select:{alias:true,customer:{select:{name:true}}}}}}),
+     select:{name:true,address:true,attendanceLatitude:true,attendanceLongitude:true,customerWorksites:{where:{active:true,customer:{active:true}},select:{alias:true,customer:{select:{name:true,nitOrId:true}}}}}}),
+    this.prisma.owner.findMany({where:{active:true,category:'PROVIDER',logoUrl:{not:null}},select:{id:true,name:true,nitOrId:true,logoUrl:true}}),
    ]);
    const groups = groupAddresses([
-    ...customers.map(c=>({address:c.billingAddress!,name:c.name})),
-    ...worksites.map(w=>({address:w.address!,name:w.customerWorksites.map(link=>`${link.customer.name} · ${link.alias || w.name}`).join(' / '),latitude:w.attendanceLatitude,longitude:w.attendanceLongitude})),
+    ...customers.map(c=>({address:c.billingAddress!,name:c.name,provider:providerBrand(c,providers)})),
+    ...worksites.flatMap(w=>w.customerWorksites.map(link=>({address:w.address!,name:`${link.customer.name} · ${link.alias || w.name}`,provider:providerBrand(link.customer,providers),latitude:w.attendanceLatitude,longitude:w.attendanceLongitude}))),
    ]);
    if (!groups.length) { this.value={...this.value,places:[],summary:{...this.value.summary,total:0,located:0,pending:0,needsReview:0,errors:0}}; return; }
    await this.prisma.trackingAddressLocation.createMany({data:groups.map(g=>({key:g.key,address:g.address})),skipDuplicates:true});
