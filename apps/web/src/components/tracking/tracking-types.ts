@@ -6,7 +6,7 @@ export type GpsPosition = {
   historical?: boolean;
 };
 export type FleetDevice = { trackingPolicy?: { assetKind: 'vehicle' | 'machine'; mode: 'continuous' | 'reduced'; intervalSeconds: number; roadMatching: boolean };  trackingProtocol?: string | null; id: number; name: string; connection: string; lastConnectionAt: string | null; position: GpsPosition | null; latestReport?: { valid: boolean; reportedAt: string; receivedAt: string | null; ignition: boolean | null; batteryPercent?: number | null; batterySource?: string | null; batteryProvisional?: boolean; charging?: boolean | null } | null; knownPlaces: { id: number; name: string }[] };
-export type FleetPlace = { approximate?: boolean; id: number; name: string; latitude: number; longitude: number; radiusMeters: number; siteType: string | null };
+export type FleetPlace = { warehouseId?:string|null; ownerCompanyId?:string|null; ownerCompanyName?:string|null; ownedByCompany?:boolean; logoUrl?: string | null; providerId?: string | null; approximate?: boolean; id: number; name: string; latitude: number; longitude: number; radiusMeters: number; siteType: string | null };
 export type FleetState = { placeSync?: { total: number; located: number; pending: number; needsReview: number; errors: number; geocodingEnabled: boolean }; fetchedAt: string; refreshSeconds: number; devices: FleetDevice[]; places: FleetPlace[] };
 export type Journey = { id: string; startedAt: string; endedAt: string | null; lastReportedAt: string;
   start: GpsPosition; end: GpsPosition; status: 'closed' | 'active' | 'unknown' | 'gap';
@@ -27,3 +27,10 @@ export function gpsAge(position: GpsPosition | null, now = Date.now()) {
 export type MapMatch = { usage?: MatchingUsage; journeyId?: string; partial?: boolean; pending?: boolean; requests?: number; deviceId: number; through: string | null; segments: { latitude: number; longitude: number }[][]; source: 'valhalla'; matchedPointCount: number; message: string };
 
 export type MatchingUsage = { engine: 'valhalla'; requestsToday: number; httpOkToday: number; httpErrorsToday: number; averageDurationMs: number; mapLoadsToday: number };
+
+export function placeInitials(name: string) {
+ const words=(name.split(/[·/]/,1)[0].replace(/\bS\.?\s*A\.?\s*S\.?\b|\bLTDA\b/gi,'').match(/[\p{L}\p{N}]+/gu)||[])
+  .filter(word=>!['DE','DEL','LA','LAS','LOS','EL','Y','SA','SAS'].includes(word.toUpperCase()));
+ if (!words.length) return '•';
+ return (words.length===1 ? words[0].slice(0,2) : words[0][0]+words[1][0]).toLocaleUpperCase('es-CO');
+}
