@@ -27,3 +27,10 @@ export function gpsAge(position: GpsPosition | null, now = Date.now()) {
 export type MapMatch = { usage?: MatchingUsage; journeyId?: string; partial?: boolean; pending?: boolean; requests?: number; deviceId: number; through: string | null; segments: { latitude: number; longitude: number }[][]; source: 'valhalla'; matchedPointCount: number; message: string };
 
 export type MatchingUsage = { engine: 'valhalla'; requestsToday: number; httpOkToday: number; httpErrorsToday: number; averageDurationMs: number; mapLoadsToday: number };
+
+export function placeInitials(name: string) {
+ const words=(name.split(/[·/]/,1)[0].replace(/\bS\.?\s*A\.?\s*S\.?\b|\bLTDA\b/gi,'').match(/[\p{L}\p{N}]+/gu)||[])
+  .filter(word=>!['DE','DEL','LA','LAS','LOS','EL','Y','SA','SAS'].includes(word.toUpperCase()));
+ if (!words.length) return '•';
+ return (words.length===1 ? words[0].slice(0,2) : words[0][0]+words[1][0]).toLocaleUpperCase('es-CO');
+}

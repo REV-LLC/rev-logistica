@@ -6,7 +6,7 @@ import type { MapInstance, MapboxLibrary, MarkerInstance } from './mapbox-map-lo
 import { canAnimate, interpolatePosition } from './tracking-motion';
 import { simplifyGpsPath } from './tracking-path';
 import { assetColor } from './tracking-colors';
-import { gpsAge, localTime } from './tracking-types';
+import { gpsAge, localTime, placeInitials } from './tracking-types';
 import type { FleetState, GpsPosition, Journey, MapMatch, RouteHistory } from './tracking-types';
 import classes from './FleetMap.module.css';
 
@@ -60,7 +60,7 @@ export default function FleetMap({ mapboxToken, fleet, selectedId, history, jour
  useEffect(() => {
   if (!ready || !map.current || !library.current) return;
   const instance = map.current, lib = library.current, needed = new Set<string>();
-  const upsert = (key: string, point: Point, label: string, color: string, kind: 'truck' | 'place' | 'boundary', click: () => void, animate = false, stale = false, badge?: string, logoUrl?: string | null) => {
+  const upsert = (key: string, point: Point, label: string, color: string, kind: 'truck' | 'place' | 'boundary', click: () => void, animate = false, stale = false, badge?: string, logoUrl?: string | null, labelOnHover = false) => {
    needed.add(key); let pin = pins.current.get(key);
    if (!pin) {
     const element = document.createElement('div');
@@ -71,6 +71,7 @@ export default function FleetMap({ mapboxToken, fleet, selectedId, history, jour
    current.element.style.display = kind === 'place' && instance.getZoom() < PLACE_MIN_ZOOM ? 'none' : '';
    // Preserve the SDK anchor classes; replacing className offsets markers from GPS.
    current.element.classList.add(classes.pin);
+   current.element.classList.toggle(classes.hoverLabel, labelOnHover);
    current.element.style.setProperty('--asset-color', color);
    current.element.style.zIndex = kind === 'truck' ? '3' : kind === 'boundary' ? '2' : '1';
    current.element.style.opacity = stale ? '.65' : '1';
@@ -80,9 +81,9 @@ export default function FleetMap({ mapboxToken, fleet, selectedId, history, jour
    else if (kind === 'place' && logoUrl && /^https:\/\//i.test(logoUrl)) {
     button.classList.add(classes.providerBadge); current.element.classList.add(classes.providerPin);
     const img = document.createElement('img'); img.src = logoUrl; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.className = classes.providerLogo;
-    img.onerror = () => { if (!current.element.contains(button)) return; button.replaceChildren(document.createTextNode(badge || 'P')); button.classList.remove(classes.providerBadge); current.element.classList.remove(classes.providerPin); };
+    img.onerror = () => { if (!current.element.contains(button)) return; button.replaceChildren(document.createTextNode(badge || (kind === 'place' ? placeInitials(label) : ''))); button.classList.remove(classes.providerBadge); current.element.classList.remove(classes.providerPin); };
     button.append(img);
-   } else { button.textContent = badge || 'P'; current.element.classList.remove(classes.providerPin); }
+   } else { button.textContent = badge || (kind === 'place' ? placeInitials(label) : ''); current.element.classList.remove(classes.providerPin); }
    const text = document.createElement('span'); text.className = classes.label; text.textContent = label; text.title = label; button.title = label;
    current.element.replaceChildren(button, text);
    if (current.frame !== null) cancelAnimationFrame(current.frame); current.frame = null;
@@ -99,7 +100,7 @@ export default function FleetMap({ mapboxToken, fleet, selectedId, history, jour
    upsert(`device-${device.id}`, position, device.name, assetColor(device.id), 'truck', () => callbacks.current.onSelect(device.id), animate, Boolean(position.historical) || gpsAge(position).seconds > 90);
    previous.current.set(device.id, position);
   }
-  for (const place of fleet?.places || []) upsert(`place-${place.id}`, place, place.approximate ? `${place.name} · ubicación aproximada` : place.name, place.approximate ? '#b45309' : place.siteType === 'secondary' ? '#c2410c' : '#1971c2', 'place', () => { callbacks.current.onStopFollowing(); instance.easeTo({ center: [place.longitude, place.latitude] }); }, false, false, place.approximate ? '?' : place.siteType === 'primary' ? '1' : place.siteType === 'secondary' ? '2' : 'P', place.logoUrl);
+  for (const place of fleet?.places || []) upsert(`place-${place.id}`, place, place.approximate ? `${place.name} · ubicación aproximada` : place.name, place.approximate ? '#b45309' : place.siteType === 'secondary' ? '#c2410c' : '#1971c2', 'place', () => { callbacks.current.onStopFollowing(); instance.easeTo({ center: [place.longitude, place.latitude] }); }, false, false, place.approximate ? '?' : place.siteType === 'primary' ? '1' : place.siteType === 'secondary' ? '2' : placeInitials(place.name), place.logoUrl, !place.ownedByCompany && place.siteType !== 'primary' && place.siteType !== 'secondary');
   for (const journey of journeys || []) {
    const ends = [{ kind: 'start', point: journey.start, label: journey.startReason === 'window' ? 'Primer GPS' : 'Inicio' }, ...(journey.endReason === 'pause' ? [{ kind: 'end', point: journey.end, label: 'Fin' }] : [])];
    for (const end of ends) upsert(`${journey.id}:${end.kind}`, end.point, `${end.label} · ${localTime(end.point.reportedAt)}`, end.kind === 'start' ? '#059669' : '#dc2626', 'boundary', () => { callbacks.current.onStopFollowing(); instance.easeTo({ center: [end.point.longitude, end.point.latitude] }); }, false, false, end.kind === 'start' ? 'I' : 'F');
