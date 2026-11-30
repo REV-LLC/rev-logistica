@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attendanceDay, hasPriorDayShift, suggestAttendanceSite } from './attendance-mobile-rules.ts';
+import { attendanceDay, hasPriorDayShift, suggestAttendanceSite, earlyExitElapsedSeconds, formatAttendanceElapsed } from './attendance-mobile-rules.ts';
 const now = Date.parse('2026-11-18T05:01:00Z');
 const site = (id = 'nearby', lat = 3.4392, lng = -76.5362, radius = 200) => ({ id, worksite: { attendanceLatitude: lat, attendanceLongitude: lng, attendanceRadiusMeters: radius } });
 const position = (extra = {}) => ({ latitude: 3.4392, longitude: -76.5362, accuracy: 12, timestamp: now, ...extra });
@@ -26,4 +26,17 @@ test('overlapping worksites and boundary uncertainty require manual selection', 
   assert.equal(suggestAttendanceSite([site('a'),site('b')],position(),now),null);
   assert.equal(suggestAttendanceSite([site('a'),site('b',3.4411)],position({accuracy:30}),now),null);
   assert.equal(suggestAttendanceSite([site('a',3.4409)],position({accuracy:50}),now),null);
+});
+
+test('early checkout warning includes five minutes and excludes older or invalid shifts', () => {
+  for (const [elapsed, expected] of [[0, 0], [1000, 1], [135000, 135], [299999, 299], [300000, 300], [300001, null], [86400000, null], [-1000, null]]) {
+    assert.equal(earlyExitElapsedSeconds(new Date(now - elapsed).toISOString(), now), expected);
+  }
+  assert.equal(earlyExitElapsedSeconds('invalid', now), null);
+  assert.equal(formatAttendanceElapsed(0), '0 segundos');
+  assert.equal(formatAttendanceElapsed(1), '1 segundo');
+  assert.equal(formatAttendanceElapsed(60), '1 minuto');
+  assert.equal(formatAttendanceElapsed(61), '1 minuto y 1 segundo');
+  assert.equal(formatAttendanceElapsed(135), '2 minutos y 15 segundos');
+  assert.equal(formatAttendanceElapsed(300), '5 minutos');
 });

@@ -13,7 +13,7 @@ import InstallAttendance from './InstallAttendance';
 import AttendanceWorksitePicker from './AttendanceWorksitePicker';
 import FaceEnrollmentGate from './FaceEnrollmentGate';
 import MiRevEmployeeProfile, { MiRevEmployeeProvider, MiRevProfileButton } from './MiRevEmployeeProfile';
-import { hasPriorDayShift, suggestAttendanceSite } from '@/lib/attendance-mobile-rules';
+import { hasPriorDayShift, suggestAttendanceSite, earlyExitElapsedSeconds, formatAttendanceElapsed } from '@/lib/attendance-mobile-rules';
 import styles from './mobile-attendance.module.css';
 
 
@@ -25,7 +25,7 @@ type Me = {
   recent: AttendancePunch[];
   worksites: AttendanceSite[];
 };
-type Step = 'home' | 'sites' | 'locating' | 'camera' | 'sending' | 'retry' | 'done';
+type Step = 'home' | 'sites' | 'confirm-exit' | 'locating' | 'camera' | 'sending' | 'retry' | 'done';
 type Attempt = { me: Me; siteId: string; location: GeolocationPosition };
 function shortTime(date: string) {
   return new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' }).format(new Date(date));
@@ -128,6 +128,9 @@ function Attendance({ onExpired, today }: { onExpired: () => void; today: Date |
   const cameraRegion = useCameraViewport(step === 'camera' && !nativeCamera, cameraReady);
   const [result, setResult] = useState<AttendancePunch | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const earlyExitHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (step === 'confirm-exit') earlyExitHeading.current?.focus(); }, [step]);
+  const [earlyExit, setEarlyExit] = useState<{ shiftId: string; seconds: number } | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const attempt = useRef<Attempt | null>(null);
@@ -215,7 +218,7 @@ function Attendance({ onExpired, today }: { onExpired: () => void; today: Date |
       oscillator.start(); oscillator.stop(context.currentTime + .35);
     } catch { /* A successful record never depends on audio. */ }
   }
-  async function begin(chosenSite = siteId) {
+  async function begin(chosenSite = siteId, confirmedShiftId?: string) {
     if (lock.current) return;
     prepareSound(); setError('');
     if (!navigator.onLine) { setError('No hay internet. Tu marcación aún no se ha registrado. Vuelve a intentar cuando tengas conexión.'); return; }
@@ -228,6 +231,13 @@ function Attendance({ onExpired, today }: { onExpired: () => void; today: Date |
       const nextSite = fresh.open?.customerWorksite.id || (fresh.worksites.some(site => site.id === chosenSite) ? chosenSite : '');
       if (!nextSite) { setStep('sites'); return; }
       setSiteId(nextSite);
+      const elapsed = fresh.open ? earlyExitElapsedSeconds(fresh.open.enteredAt) : null;
+      if (fresh.open && elapsed !== null && confirmedShiftId !== fresh.open.id) {
+        setEarlyExit({ shiftId: fresh.open.id, seconds: elapsed });
+        setStep('confirm-exit');
+        return;
+      }
+      setEarlyExit(null);
       const location = await getLocation();
       if (!alive.current) return;
       attempt.current = { me: fresh, siteId: nextSite, location };
@@ -325,7 +335,16 @@ function Attendance({ onExpired, today }: { onExpired: () => void; today: Date |
       {error ? <button className={styles.primary} disabled={refreshing} onClick={refresh}>{refreshing ? 'Cargando…' : 'VOLVER A INTENTAR'}</button> : null}
     </section> : step === 'locating' || step === 'sending' ?
       <Loading label={step === 'locating' ? 'Buscando tu ubicación…' : 'Registrando…'} /> :
-      step === 'sites' ? <AttendanceWorksitePicker sites={me.worksites} onSelect={site => {
+      step === 'confirm-exit' && earlyExit ? <section className={`${styles.card} ${styles.stack}`} aria-labelledby="early-exit-title" style={{ padding: 20 }}>
+        <IconClock size={48} className={styles.stateIcon} aria-hidden="true" />
+        <h1 id="early-exit-title" tabIndex={-1} ref={earlyExitHeading}>¿Estás seguro?</h1>
+        <div className={styles.notice} role="alert">
+          <strong>Registraste tu entrada hace {formatAttendanceElapsed(earlyExit.seconds)}.</strong>
+          <p>Vas a registrar una salida poco después de tu entrada. ¿Quieres continuar?</p>
+        </div>
+        <button className={styles.secondary} onClick={() => { setEarlyExit(null); setStep('home'); }}>CANCELAR Y VOLVER</button>
+        <button className={`${styles.primary} ${styles.exit}`} onClick={() => void begin(siteId, earlyExit.shiftId)}>SÍ, CONTINUAR CON LA SALIDA</button>
+      </section> : step === 'sites' ? <AttendanceWorksitePicker sites={me.worksites} onSelect={site => {
         manualSite.current = true; suggestionVersion.current++; setSuggestion('idle'); setSiteId(site.id); setStep('home');
       }} onBack={() => setStep('home')} /> : step === 'camera' ? <section>
         <div className={styles.greeting}><h1>{nativeCamera ? 'Toma una selfie' : 'Mira la cámara'}</h1><p>{nativeCamera ? 'Usa la cámara frontal y evita acercar demasiado el celular.' : 'Deja visibles la cabeza completa y los hombros.'}</p></div>

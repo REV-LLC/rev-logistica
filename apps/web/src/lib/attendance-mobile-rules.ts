@@ -34,3 +34,19 @@ export function suggestAttendanceSite(sites: AttendanceSite[], position: {
   }
   return possible.length === 1 && possible[0].contained ? possible[0].id : null;
 }
+
+/** Warn on check-out during the first five minutes, including the boundary. */
+export function earlyExitElapsedSeconds(enteredAt: string, now = Date.now()): number | null {
+  const elapsed = now - Date.parse(enteredAt);
+  if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > 5 * 60 * 1000) return null;
+  return Math.floor(elapsed / 1000);
+}
+
+export function formatAttendanceElapsed(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  const parts = [];
+  if (minutes) parts.push(`${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`);
+  if (remainder || !minutes) parts.push(`${remainder} ${remainder === 1 ? 'segundo' : 'segundos'}`);
+  return parts.join(' y ');
+}
