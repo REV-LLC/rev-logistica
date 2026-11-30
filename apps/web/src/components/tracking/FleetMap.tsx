@@ -73,7 +73,7 @@ export default function FleetMap({ mapboxToken, fleet, selectedId, history, jour
    current.element.classList.add(classes.pin);
    current.element.classList.toggle(classes.hoverLabel, labelOnHover);
    current.element.style.setProperty('--asset-color', color);
-   current.element.style.zIndex = kind === 'truck' ? '3' : kind === 'boundary' ? '2' : '1';
+   current.element.style.zIndex = kind === 'truck' ? '3' : kind === 'boundary' || (kind === 'place' && !labelOnHover) ? '2' : '1';
    current.element.style.opacity = stale ? '.65' : '1';
    const button = document.createElement('button'); button.type = 'button'; button.className = `${classes.badge} ${kind === 'truck' && key === `device-${selectedId}` ? classes.selected : ''}`;
    button.setAttribute('aria-label', kind === 'truck' ? `Ver camión ${label}` : label); button.onclick = click;
