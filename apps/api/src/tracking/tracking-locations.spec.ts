@@ -4,7 +4,7 @@ describe('Customer point synchronization',()=>{
  let rows:any[],prisma:any,fetcher:jest.SpyInstance;
  beforeEach(()=>{
   rows=[];
-  prisma={owner:{findMany:jest.fn().mockResolvedValue([])},customer:{findMany:jest.fn().mockResolvedValue([{name:'Cliente',billingAddress:'Carrera 22 #5a-07, Cali'}])},worksite:{findMany:jest.fn().mockResolvedValue([])},trackingAddressLocation:{
+  prisma={warehouse:{findMany:jest.fn().mockResolvedValue([])},owner:{findMany:jest.fn().mockResolvedValue([])},customer:{findMany:jest.fn().mockResolvedValue([{name:'Cliente',billingAddress:'Carrera 22 #5a-07, Cali'}])},worksite:{findMany:jest.fn().mockResolvedValue([])},trackingAddressLocation:{
    createMany:jest.fn(async({data})=>{for(const r of data)if(!rows.some(x=>x.key===r.key))rows.push({...r,status:'pending',latitude:null,longitude:null,attempts:0});}),
    findMany:jest.fn(async()=>rows),
    findUnique:jest.fn(async({where})=>rows.find(r=>r.key===where.key)),
@@ -19,6 +19,16 @@ describe('Customer point synchronization',()=>{
   prisma.worksite.findMany.mockResolvedValue([{name:'Obra',address:'Carrera 22 #5a-07, Cali',attendanceLatitude:3.44,attendanceLongitude:-76.53,customerWorksites:[{customer:{name:'Cliente'},alias:null}]}]);
   const service=new TrackingLocationsService(prisma,new TrackingAddressStoreService(prisma));await service.refresh();
   expect(fetcher).not.toHaveBeenCalled();expect(service.snapshot().places).toHaveLength(1);expect(service.snapshot().summary.located).toBe(1);
+ });
+ it('resolves an owned site from its registered warehouse and refreshes its company logo',async()=>{
+  prisma.owner.findMany.mockResolvedValue([{id:'internal-owner',name:'Company',category:'INTERNAL',logoUrl:'https://assets.example/first.png'}]);
+  prisma.warehouse.findMany.mockResolvedValue([{id:'warehouse',name:'Warehouse',ownerCompanyId:'internal-owner'}]);
+  const service=new TrackingLocationsService(prisma,new TrackingAddressStoreService(prisma));await service.refresh();
+  expect(service.ownershipFor({revWarehouseId:'warehouse'})).toMatchObject({ownedByCompany:true,ownerCompanyId:'internal-owner',logoUrl:'https://assets.example/first.png'});
+  prisma.owner.findMany.mockResolvedValue([{id:'internal-owner',name:'Company renamed',category:'INTERNAL',logoUrl:'https://assets.example/changed.png'}]);
+  await service.refresh();
+  expect(service.ownershipFor({revWarehouseId:'warehouse'})).toMatchObject({ownerCompanyName:'Company renamed',logoUrl:'https://assets.example/changed.png'});
+  expect(fetcher).not.toHaveBeenCalled();
  });
  it('stores a Google response once per address and never consults on map openings',async()=>{
   process.env.TRACKING_CUSTOMER_GEOCODING_ENABLED='true';process.env.GOOGLE_MAPS_API_KEY='test-key';

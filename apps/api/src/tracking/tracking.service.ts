@@ -234,7 +234,7 @@ export class TrackingService {
         this.request<TrackingPlace[]>(server, '/api/geofences?all=true', admin),
       ]);
       const nativePoints = nativePlaces.filter(p => p.attributes?.revKnownPlace === true && circle(p))
-        .map(p => ({ id: p.id, name: p.name, ...circle(p)!, siteType: ['primary', 'secondary'].includes(String(p.attributes?.revSiteType)) ? String(p.attributes.revSiteType) : null, approximate:false }));
+        .map(p => ({ id: p.id, name: p.name, ...circle(p)!, ...(this.locations?.ownershipFor?.(p.attributes || {}) || {}), siteType: ['primary', 'secondary'].includes(String(p.attributes?.revSiteType)) ? String(p.attributes.revSiteType) : null, approximate:false }));
       const imported = this.locations?.snapshot();
       const places = [...nativePoints, ...(imported?.places || []).filter(p => !nativePoints.some(native =>
         native.name.trim().toUpperCase() === p.name.trim().toUpperCase() && distanceMeters(p, native) < 100))];

@@ -1,3 +1,4 @@
+import { placeOwnership, type OwnershipDirectory } from './tracking-place-ownership';
 import { providerBrand } from './tracking-provider-brand';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -8,6 +9,8 @@ import { groupAddresses, customerMapPlaces, mergeCustomerPlaces, usableLocation 
 export class TrackingLocationsService implements OnModuleInit, OnModuleDestroy {
  private readonly logger = new Logger(TrackingLocationsService.name);
  private timer?: ReturnType<typeof setInterval>;
+ private ownership:OwnershipDirectory={owners:[],warehouses:[]};
+ ownershipFor(attributes:Record<string,unknown>) { return placeOwnership(attributes,this.ownership); }
  private running = false;
  private stopped = false;
  private value = { places:[] as ReturnType<typeof customerMapPlaces>, summary:{total:0,located:0,pending:0,needsReview:0,errors:0,geocodingEnabled:false} };
@@ -26,12 +29,15 @@ export class TrackingLocationsService implements OnModuleInit, OnModuleDestroy {
    // expired geometry and refresh only through the shared recovery pipeline.
    await this.prisma.trackingAddressLocation.updateMany({where:{provider:'google-address-validation',expiresAt:{lte:new Date()}},
     data:{status:'pending',latitude:null,longitude:null,resolvedAddress:null,expiresAt:null,attempts:0}});
-   const [customers, worksites, providers] = await Promise.all([
+   const [customers, worksites, owners, warehouses] = await Promise.all([
     this.prisma.customer.findMany({where:{active:true,billingAddress:{not:null}},select:{name:true,nitOrId:true,billingAddress:true}}),
     this.prisma.worksite.findMany({where:{active:true,address:{not:null},customerWorksites:{some:{active:true,customer:{active:true}}}},
      select:{name:true,address:true,attendanceLatitude:true,attendanceLongitude:true,customerWorksites:{where:{active:true,customer:{active:true}},select:{alias:true,customer:{select:{name:true,nitOrId:true}}}}}}),
-    this.prisma.owner.findMany({where:{active:true,category:'PROVIDER',logoUrl:{not:null}},select:{id:true,name:true,nitOrId:true,logoUrl:true}}),
+    this.prisma.owner.findMany({where:{active:true},select:{id:true,name:true,nitOrId:true,category:true,logoUrl:true}}),
+    this.prisma.warehouse.findMany({where:{active:true,ownerCompany:{active:true}},select:{id:true,name:true,ownerCompanyId:true}}),
    ]);
+   this.ownership={owners,warehouses};
+   const providers=owners.filter(o=>o.category==='PROVIDER');
    const groups = groupAddresses([
     ...customers.map(c=>({address:c.billingAddress!,name:c.name,provider:providerBrand(c,providers)})),
     ...worksites.flatMap(w=>w.customerWorksites.map(link=>({address:w.address!,name:`${link.customer.name} · ${link.alias || w.name}`,provider:providerBrand(link.customer,providers),latitude:w.attendanceLatitude,longitude:w.attendanceLongitude}))),
