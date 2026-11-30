@@ -25,6 +25,7 @@ import {
   getCurrentUserSession,
   isAuthBypassEnabled,
 } from "@/lib/auth";
+import OfficeWhatsappBrowserNotifications from "@/components/OfficeWhatsappBrowserNotifications";
 import OfficeDraftBrowserNotifications from "@/components/OfficeDraftBrowserNotifications";
 import { api } from "@/lib/api";
 import {
@@ -948,6 +949,7 @@ export default function Nav({ onNavigate }: NavProps) {
         <Divider mb="sm" color="rgba(255,255,255,0.10)" />
         <Stack gap="xs">
           <OfficeDraftBrowserNotifications />
+          <OfficeWhatsappBrowserNotifications />
           <Button
             variant="subtle"
             color="gray"

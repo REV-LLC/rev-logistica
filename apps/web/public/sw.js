@@ -65,3 +65,16 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+// Notification clicks only open the protected WhatsApp inbox on this origin.
+self.addEventListener('notificationclick', (event) => {
+  const data=event.notification.data;
+  if(data?.kind!=='whatsapp-chat'||!/^\d{10,15}$/.test(data.phone??''))return;
+  event.notification.close();
+  const href=new URL(`/customers/whatsapp?chat=${data.phone}`,self.location.origin).href;
+  event.waitUntil((async()=>{
+    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const chat=windows.find(client=>new URL(client.url).origin===self.location.origin && new URL(client.url).pathname==='/customers/whatsapp');
+    if(chat){await chat.navigate(href);await chat.focus();}else await self.clients.openWindow(href);
+  })());
+});

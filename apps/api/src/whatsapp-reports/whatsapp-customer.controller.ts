@@ -2,8 +2,10 @@ import { WhatsappOfficeService } from './whatsapp-office.service';
 import { WhatsappCustomerProfilesService } from './whatsapp-customer-profiles.service';
 import {
   Body,
+  BadRequestException,
   Controller,
   Get,
+  Header,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -11,9 +13,14 @@ import {
   Query,
   Req,
   Res,
+  UploadedFile,
+  UseInterceptors,
   UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import { OfficeUpload } from './whatsapp-office-media';
 import { Role } from '@prisma/client';
 import {
   IsBoolean,
@@ -37,6 +44,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NotFoundException } from '@nestjs/common';
 class OfficeMessageDto {
   @IsString() @MinLength(1) @MaxLength(4000) text: string;
+  @IsUUID() id: string;
+}
+class OfficeMediaDto {
+  @IsOptional() @IsString() @MaxLength(1024) text?: string;
   @IsUUID() id: string;
 }
 class ReviewChatDto {
@@ -115,12 +126,81 @@ export class WhatsappCustomerController {
   ) {
     return this.office.send(phone, body.text, body.id, req.user.sub);
   }
+  @Post(':phone/media')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 20 * 1024 * 1024, files: 1, fields: 2, parts: 4 },
+    }),
+  )
+  sendOfficeMedia(
+    @Param('phone') phone: string,
+    @Body(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    )
+    body: OfficeMediaDto,
+    @UploadedFile() file: OfficeUpload | undefined,
+    @Req() req: { user: { sub: string } },
+  ) {
+    if (!file)
+      throw new BadRequestException('Selecciona una foto o documento.');
+    return this.office.send(
+      phone,
+      body.text ?? '',
+      body.id,
+      req.user.sub,
+      file,
+    );
+  }
+  @Get(':phone/office-messages/:id/attachment')
+  async officeAttachment(
+    @Param('phone') phone: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Res() res: Response,
+  ) {
+    await this.customers.assertCustomerPhone(phone);
+    const message = await this.prisma.whatsappOfficeMessage.findFirst({
+      where: {
+        id,
+        phone,
+        phoneNumberId:
+          process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || 'not-configured',
+        type: { in: ['image', 'document'] },
+      },
+      select: { type: true, mediaId: true, mediaFilename: true },
+    });
+    if (!message?.mediaId)
+      throw new NotFoundException('Adjunto no disponible.');
+    const file =
+      message.type === 'image'
+        ? await this.cloud.photo(message.mediaId)
+        : await this.cloud.document(message.mediaId, message.mediaFilename);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', 'sandbox');
+    res.setHeader(
+      'Content-Disposition',
+      message.type === 'image'
+        ? 'inline; filename="foto.jpg"'
+        : `attachment; filename="documento"; filename*=UTF-8''${encodeURIComponent('filename' in file ? file.filename : file.originalname)}`,
+    );
+    res.type(file.mimetype).send(file.buffer);
+  }
   @Get(':phone/office-messages')
   officeMessages(
     @Param('phone') phone: string,
     @Query('before', new ParseUUIDPipe({ optional: true })) before?: string,
   ) {
     return this.office.list(phone, before);
+  }
+  @Get('updates')
+  @Header('Cache-Control', 'private, no-store')
+  updates(@Query('after') after?: string) {
+    return this.customers.updates(after);
   }
   @Get(':phone')
   detail(

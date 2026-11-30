@@ -269,6 +269,52 @@ describe('WhatsApp Cloud media boundaries', () => {
       service.sendOfficeText('573001234567', 'Texto'),
     ).rejects.toMatchObject({ rejected: false });
   });
+  it('uploads media privately before sending a document or photo by its Meta id', async () => {
+    const media = {
+      buffer: Buffer.from('%PDF-1.7 QA'),
+      type: 'document' as const,
+      mime: 'application/pdf',
+      filename: 'Contrato.pdf',
+      sha256: 'test',
+      size: 11,
+    };
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: '445566' })),
+    );
+    expect(await service.uploadOfficeMedia(media)).toBe('445566');
+    const [uploadUrl, uploadOptions] = fetchMock.mock.calls[0];
+    expect(uploadUrl).toBe('https://graph.facebook.com/v25.0/123/media');
+    expect(uploadOptions.body.get('messaging_product')).toBe('whatsapp');
+    expect(uploadOptions.body.get('file').name).toBe('Contrato.pdf');
+    expect(uploadOptions.redirect).toBe('error');
+    expect(uploadOptions.headers.Authorization).toBe('Bearer test-token');
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ messages: [{ id: 'wamid.document' }] })),
+    );
+    await service.sendOfficeMedia(
+      '573001234567',
+      'Descripción',
+      media,
+      '445566',
+    );
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).document).toEqual({
+      id: '445566',
+      caption: 'Descripción',
+      filename: 'Contrato.pdf',
+    });
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ messages: [{ id: 'wamid.image' }] })),
+    );
+    await service.sendOfficeMedia(
+      '573001234567',
+      '',
+      { ...media, type: 'image', mime: 'image/jpeg' },
+      '445566',
+    );
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body).image).toEqual({
+      id: '445566',
+    });
+  });
   it('sends the native list payload through the existing authenticated Meta endpoint', async () => {
     fetchMock.mockResolvedValueOnce(new Response('{}'));
     await service.reply('573001234567', 'Hola, Samuel 👋', 'REPORT_MENU');

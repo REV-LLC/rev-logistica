@@ -18,10 +18,12 @@ export default function WhatsappDocument({
   messageId,
   available,
   filename,
+  downloadPath,
 }: {
   messageId: string;
   available: boolean;
   filename?: string | null;
+  downloadPath?: string;
 }) {
   const [source, setSource] = useState<string | null>(null),
     [loading, setLoading] = useState(false),
@@ -41,7 +43,7 @@ export default function WhatsappDocument({
     setError("");
     try {
       const blob = await apiBlob(
-        `/whatsapp-reports/messages/${messageId}/document`,
+        downloadPath ?? `/whatsapp-reports/messages/${messageId}/document`,
       );
       if (!alive.current) return;
       if (url.current) URL.revokeObjectURL(url.current);
