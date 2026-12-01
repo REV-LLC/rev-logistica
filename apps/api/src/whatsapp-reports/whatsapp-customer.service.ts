@@ -1,3 +1,4 @@
+import { WhatsappPrivateOpeningService } from './whatsapp-private-opening.service';
 import { isUUID } from 'class-validator';
 import {
   officeMessageSelect,
@@ -8,6 +9,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Optional,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, WhatsappInboundMessage } from '@prisma/client';
@@ -32,6 +34,8 @@ export class WhatsappCustomerService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ai: WhatsappCustomerAiService,
+    @Optional()
+    private readonly privateOpenings?: WhatsappPrivateOpeningService,
   ) {}
 
   private async employeePhones() {
@@ -170,6 +174,7 @@ export class WhatsappCustomerService {
       (await this.employeePhones()).includes(message.phone)
     )
       return false;
+    if (await this.privateOpenings?.process(message)) return true;
     await this.prisma.whatsappCustomerChat.upsert({
       where: { phone: message.phone },
       create: {

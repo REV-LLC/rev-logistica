@@ -315,6 +315,78 @@ describe('WhatsApp Cloud media boundaries', () => {
       id: '445566',
     });
   });
+  it('checks the approved template content and sends only the opening template with its button payload', async () => {
+    process.env.WHATSAPP_BUSINESS_ACCOUNT_ID = '789';
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: [
+            {
+              name: 'qa_opening',
+              language: 'es_CO',
+              status: 'APPROVED',
+              components: [
+                { type: 'BODY', text: 'Apertura QA' },
+                {
+                  type: 'BUTTONS',
+                  buttons: [{ type: 'QUICK_REPLY', text: 'Abrir mensaje' }],
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    expect(
+      await service.privateTemplateStatus('qa_opening', 'es_CO', 'Apertura QA'),
+    ).toBe('APPROVED');
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ messages: [{ id: 'wamid.private' }] })),
+    );
+    expect(
+      await service.sendPrivateOpening(
+        '573001234567',
+        'qa_opening',
+        'es_CO',
+        'private_open:qa',
+      ),
+    ).toBe('wamid.private');
+    const payload = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(payload.template.components[0]).toEqual({
+      type: 'button',
+      sub_type: 'quick_reply',
+      index: '0',
+      parameters: [{ type: 'payload', payload: 'private_open:qa' }],
+    });
+    expect(payload).not.toHaveProperty('text');
+    expect(fetchMock.mock.calls[1][1].redirect).toBe('error');
+  });
+  it('rejects template substitution instead of borrowing an unrelated approved template', async () => {
+    process.env.WHATSAPP_BUSINESS_ACCOUNT_ID = '789';
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: [
+            {
+              name: 'qa_opening',
+              language: 'es_CO',
+              status: 'APPROVED',
+              components: [
+                { type: 'BODY', text: 'Another message' },
+                {
+                  type: 'BUTTONS',
+                  buttons: [{ type: 'QUICK_REPLY', text: 'Abrir mensaje' }],
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    expect(
+      await service.privateTemplateStatus('qa_opening', 'es_CO', 'Apertura QA'),
+    ).toBe('CONTENT_MISMATCH');
+  });
   it('sends the native list payload through the existing authenticated Meta endpoint', async () => {
     fetchMock.mockResolvedValueOnce(new Response('{}'));
     await service.reply('573001234567', 'Hola, Samuel 👋', 'REPORT_MENU');

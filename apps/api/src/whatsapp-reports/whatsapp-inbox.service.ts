@@ -115,6 +115,7 @@ export class WhatsappInboxService implements OnModuleInit, OnModuleDestroy {
         message.text?.body ??
         message.image?.caption ??
         message.document?.caption ??
+        message.button?.text ??
         message.interactive?.button_reply?.title ??
         message.interactive?.list_reply?.title ??
         ''
@@ -127,13 +128,16 @@ export class WhatsappInboxService implements OnModuleInit, OnModuleDestroy {
             phoneNumberId,
             type: (message.type ?? 'unknown').slice(0, 40),
             text,
+            contextMessageId: message.context?.id?.slice(0, 250) ?? null,
             selectionId:
-              message.type === 'interactive'
-                ? (
-                    message.interactive?.button_reply?.id ??
-                    message.interactive?.list_reply?.id
-                  )?.slice(0, 120)
-                : null,
+              message.type === 'button'
+                ? message.button?.payload?.slice(0, 120)
+                : message.type === 'interactive'
+                  ? (
+                      message.interactive?.button_reply?.id ??
+                      message.interactive?.list_reply?.id
+                    )?.slice(0, 120)
+                  : null,
             mediaId:
               message.type === 'image'
                 ? message.image?.id?.slice(0, 100)

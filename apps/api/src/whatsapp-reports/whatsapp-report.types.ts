@@ -89,6 +89,8 @@ export interface IncomingWhatsappMessage {
   };
   audio?: { id?: string; mime_type?: string; voice?: boolean; sha256?: string };
   location?: { latitude?: number; longitude?: number };
+  button?: { payload?: string; text?: string };
+  context?: { id?: string };
   interactive?: {
     button_reply?: { id?: string; title?: string };
     list_reply?: { id?: string; title?: string };
