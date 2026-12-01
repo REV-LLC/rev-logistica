@@ -93,6 +93,100 @@ export class WhatsappCloudService {
       throw new Error('Missing WhatsApp send confirmation');
     return id;
   }
+  async privateTemplateStatus(
+    name: string,
+    language: string,
+    openingText: string,
+  ) {
+    const config = this.config(),
+      waba = process.env.WHATSAPP_BUSINESS_ACCOUNT_ID?.trim();
+    if (!waba || !/^\d+$/.test(waba))
+      throw new Error('Template account unavailable');
+    const response = await fetch(
+      `${config.base}/${waba}/message_templates?name=${encodeURIComponent(name)}&fields=name,language,status,components&limit=20`,
+      {
+        headers: { Authorization: `Bearer ${config.token}` },
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+      },
+    );
+    if (!response.ok) throw new Error('Template status unavailable');
+    const data = (await response.json()) as {
+      data?: {
+        name: string;
+        language: string;
+        status: string;
+        components?: {
+          type: string;
+          text?: string;
+          buttons?: { type: string; text: string }[];
+        }[];
+      }[];
+    };
+    const template = data.data?.find(
+      (t) => t.name === name && t.language === language,
+    );
+    if (!template) return 'PENDING';
+    if (template.status !== 'APPROVED') return template.status;
+    const body = template.components?.find((c) => c.type === 'BODY')?.text,
+      buttons = template.components?.find((c) => c.type === 'BUTTONS')?.buttons;
+    if (
+      body !== openingText ||
+      buttons?.length !== 1 ||
+      buttons[0].type !== 'QUICK_REPLY' ||
+      buttons[0].text !== 'Abrir mensaje'
+    )
+      return 'CONTENT_MISMATCH';
+    return 'APPROVED';
+  }
+  async sendPrivateOpening(
+    phone: string,
+    name: string,
+    language: string,
+    buttonToken: string,
+  ) {
+    const config = this.config();
+    const response = await fetch(
+      `${config.base}/${config.phoneNumberId}/messages`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${config.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          to: phone,
+          type: 'template',
+          template: {
+            name,
+            language: { code: language },
+            components: [
+              {
+                type: 'button',
+                sub_type: 'quick_reply',
+                index: '0',
+                parameters: [{ type: 'payload', payload: buttonToken }],
+              },
+            ],
+          },
+        }),
+        signal: AbortSignal.timeout(15000),
+        redirect: 'error',
+      },
+    );
+    if (!response.ok) {
+      const error = new Error('Private opening send unconfirmed') as Error & {
+        rejected?: boolean;
+      };
+      error.rejected = response.status >= 400 && response.status < 500;
+      throw error;
+    }
+    const result = (await response.json()) as { messages?: { id?: string }[] };
+    const id = result.messages?.[0]?.id;
+    if (!id || id.length > 250) throw new Error('Missing send confirmation');
+    return id;
+  }
   async uploadOfficeMedia(media: OfficeMedia) {
     const config = this.config(),
       form = new FormData();

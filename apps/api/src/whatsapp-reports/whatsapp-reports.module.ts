@@ -1,3 +1,4 @@
+import { WhatsappPrivateOpeningService } from './whatsapp-private-opening.service';
 import { WhatsappOfficeService } from './whatsapp-office.service';
 import { WhatsappAudioController } from './whatsapp-audio.controller';
 import { WhatsappCustomerProfilesService } from './whatsapp-customer-profiles.service';
@@ -26,6 +27,7 @@ import { WhatsappReportAlertsService } from './whatsapp-report-alerts.service';
     WhatsappAudioController,
   ],
   providers: [
+    WhatsappPrivateOpeningService,
     WhatsappOfficeService,
     WhatsappCustomerService,
     WhatsappCustomerProfilesService,

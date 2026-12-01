@@ -2028,6 +2028,7 @@ model WhatsappInboundMessage {
   employeeId String?
   type String
   selectionId String?
+  contextMessageId String?
   text String
   mediaId String?
   mediaFilename String?
@@ -2398,4 +2399,32 @@ model WhatsappOfficeMessage {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([phone, createdAt, id])
+}
+
+// A consented one-time template opening, followed only by its recipient's button reply.
+model WhatsappPrivateOpening {
+  id String @id @default(uuid())
+  phone String
+  phoneNumberId String
+  templateName String
+  templateLanguage String
+  openingText String
+  bodyText String
+  buttonToken String @unique
+  createdByUserId String
+  authorName String
+  consentConfirmedAt DateTime
+  status String @default("WAITING_APPROVAL")
+  nextCheckAt DateTime @default(now())
+  openingMessageId String? @unique
+  openingProviderMessageId String?
+  replyMessageId String? @unique
+  triggerMessageId String? @unique
+  openedAt DateTime?
+  expiresAt DateTime
+  error String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([phoneNumberId,phone,templateName])
+  @@index([status,nextCheckAt])
 }
