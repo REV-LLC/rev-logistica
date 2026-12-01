@@ -18,6 +18,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { normalizePhone, normalized } from './whatsapp-report.types';
 import {
   customerDraftSchema,
+  customerTurnReply,
+  CustomerHistoryEntry,
   customerQuestion,
   customerSummary,
   emptyCustomerDraft,
@@ -27,6 +29,7 @@ import {
 export const customerChannelEnabled = () =>
   process.env.WHATSAPP_CUSTOMERS_ENABLED === 'true';
 const eligible = Prisma.sql`m."employeeId" IS NULL AND (m."status" LIKE 'CUSTOMER_%' OR (m."status" = 'REJECTED' AND m."error" = 'UNKNOWN_OR_AMBIGUOUS_EMPLOYEE'))`;
+const publicInbox = Prisma.sql`NOT EXISTS (SELECT 1 FROM "WhatsappPrivateOpening" p WHERE p."phone"=m."phone")`;
 const pendingReply =
   'Gracias. Tu solicitud quedó recibida para revisión de oficina. Aún no es una reserva: oficina confirmará disponibilidad, precio y entrega.';
 @Injectable()
@@ -66,17 +69,26 @@ export class WhatsappCustomerService {
       throw new BadRequestException('Cursor inválido');
     const phoneNumberId =
       process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || 'not-configured';
-    const employees = await this.employeePhones();
+    const [employees, privateChats] = await Promise.all([
+      this.employeePhones(),
+      this.prisma.whatsappPrivateOpening.findMany({
+        select: { phone: true },
+        distinct: ['phone'],
+      }),
+    ]);
+    const hiddenPhones = [
+      ...new Set([...employees, ...privateChats.map((chat) => chat.phone)]),
+    ];
     const base = {
       phoneNumberId,
       employeeId: null,
-      ...(employees.length ? { phone: { notIn: employees } } : {}),
+      ...(hiddenPhones.length ? { phone: { notIn: hiddenPhones } } : {}),
     };
     const exclusion = employees.length
       ? Prisma.sql`AND m."phone" NOT IN (${Prisma.join(employees)})`
       : Prisma.empty;
     const pending = await this.prisma.$queryRaw<{ count: number }[]>(
-      Prisma.sql`SELECT COUNT(DISTINCT m."phone")::int AS count FROM "WhatsappInboundMessage" m LEFT JOIN "WhatsappCustomerChat" c ON c."phone"=m."phone" WHERE m."phoneNumberId"=${phoneNumberId} AND m."employeeId" IS NULL ${exclusion} AND (c."reviewedThrough" IS NULL OR m."createdAt">c."reviewedThrough")`,
+      Prisma.sql`SELECT COUNT(DISTINCT m."phone")::int AS count FROM "WhatsappInboundMessage" m LEFT JOIN "WhatsappCustomerChat" c ON c."phone"=m."phone" WHERE m."phoneNumberId"=${phoneNumberId} AND m."employeeId" IS NULL ${exclusion} AND ${publicInbox} AND (c."reviewedThrough" IS NULL OR m."createdAt">c."reviewedThrough")`,
     );
     if (!after) {
       const latest = await this.prisma.whatsappInboundMessage.findFirst({
@@ -149,7 +161,11 @@ export class WhatsappCustomerService {
   async assertCustomerPhone(phone: string) {
     if (
       normalizePhone(phone) !== phone ||
-      (await this.employeePhones()).includes(phone)
+      (await this.employeePhones()).includes(phone) ||
+      (await this.prisma.whatsappPrivateOpening.findFirst({
+        where: { phone },
+        select: { id: true },
+      }))
     )
       throw new NotFoundException('Conversación no encontrada');
   }
@@ -305,10 +321,17 @@ export class WhatsappCustomerService {
               : customerQuestion(draft));
         } else {
           try {
-            draft = await this.ai.extract(message.text, draft, message.sentAt);
-            const question = customerQuestion(draft);
-            awaitingConfirmation = !question;
-            reply = question ?? customerSummary(draft);
+            const history = await this.conversationHistory(message);
+            const turn = await this.ai.extract(
+              message.text,
+              draft,
+              message.sentAt,
+              history,
+            );
+            const response = customerTurnReply(turn, history, draft);
+            draft = response.draft;
+            awaitingConfirmation = response.awaitingConfirmation;
+            reply = response.reply;
           } catch {
             paused = true;
             handoff = true;
@@ -387,6 +410,87 @@ export class WhatsappCustomerService {
       });
     }
     return true;
+  }
+
+  private async conversationHistory(
+    message: WhatsappInboundMessage,
+  ): Promise<CustomerHistoryEntry[]> {
+    const since = new Date(message.createdAt.getTime() - 7 * 24 * 3600000);
+    const [inbound, office, privateFlows] = await Promise.all([
+      this.prisma.whatsappInboundMessage.findMany({
+        where: {
+          phone: message.phone,
+          phoneNumberId: message.phoneNumberId,
+          id: { not: message.id },
+          createdAt: { gte: since, lte: message.createdAt },
+          status: { startsWith: 'CUSTOMER_' },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 16,
+        select: {
+          id: true,
+          text: true,
+          createdAt: true,
+          replyText: true,
+          replySentAt: true,
+        },
+      }),
+      this.prisma.whatsappOfficeMessage.findMany({
+        where: {
+          phone: message.phone,
+          phoneNumberId: message.phoneNumberId,
+          createdAt: { gte: since, lte: message.createdAt },
+          status: { in: ['SENT', 'DELIVERED', 'READ'] },
+          sentAt: { not: null },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 8,
+        select: { id: true, text: true, sentAt: true, createdAt: true },
+      }),
+      this.prisma.whatsappPrivateOpening.findMany({
+        where: { phone: message.phone, phoneNumberId: message.phoneNumberId },
+        select: {
+          openingMessageId: true,
+          replyMessageId: true,
+          triggerMessageId: true,
+        },
+      }),
+    ]);
+    const privateIds = new Set(
+      privateFlows
+        .flatMap((flow) => [
+          flow.openingMessageId,
+          flow.replyMessageId,
+          flow.triggerMessageId,
+        ])
+        .filter(Boolean),
+    );
+    const history: CustomerHistoryEntry[] = [];
+    for (const row of inbound) {
+      if (privateIds.has(row.id)) continue;
+      if (row.text)
+        history.push({
+          id: row.id,
+          role: 'CUSTOMER',
+          text: row.text,
+          at: row.createdAt.toISOString(),
+        });
+      if (row.replyText && row.replySentAt)
+        history.push({
+          id: row.id + ':reply',
+          role: 'BOT',
+          text: row.replyText,
+          at: row.replySentAt.toISOString(),
+        });
+    }
+    for (const row of office.filter((entry) => !privateIds.has(entry.id)))
+      history.push({
+        id: row.id,
+        role: 'OFFICE',
+        text: row.text,
+        at: row.createdAt.toISOString(),
+      });
+    return history.sort((a, b) => a.at.localeCompare(b.at)).slice(-40);
   }
 
   private async customerNames() {
@@ -487,7 +591,7 @@ export class WhatsappCustomerService {
         requestCount: number;
       }>
     >(Prisma.sql`
-      WITH g AS (SELECT m."phone", MAX(m."createdAt") AS latest, COUNT(*) AS count FROM "WhatsappInboundMessage" m WHERE ${eligible} ${exclusion} ${searchClause} GROUP BY m."phone")
+      WITH g AS (SELECT m."phone", MAX(m."createdAt") AS latest, COUNT(*) AS count FROM "WhatsappInboundMessage" m WHERE ${eligible} AND ${publicInbox} ${exclusion} ${searchClause} GROUP BY m."phone")
       SELECT g.*, c."reviewedThrough", c."paused",c."contactName" AS "registeredContactName",lc."name" AS "linkedCustomerName",
         CASE WHEN COALESCE(jsonb_array_length(c."draft"->'items'),0)>0 THEN c."draft" ELSE latest_request."details" END AS declared,
         (SELECT COUNT(*)::int FROM "WhatsappCustomerRequest" q WHERE q."phone"=g."phone") AS "requestCount",

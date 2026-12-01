@@ -129,6 +129,195 @@ if (url) {
       await prisma.$disconnect();
       process.env = original;
     });
+    it('hides special private chats from every inbox filter, detail links and incoming-message notifications without deleting them', async () => {
+      ai.extract.mockResolvedValueOnce(complete);
+      const message = await receive('pedido QA');
+      expect(
+        (await customers.list()).chats.some((chat) => chat.phone === phone),
+      ).toBe(true);
+      await prisma.whatsappPrivateOpening.create({
+        data: {
+          phone,
+          phoneNumberId: 'qa-number',
+          templateName: 'qa_hidden',
+          templateLanguage: 'es_CO',
+          openingText: 'private intro',
+          bodyText: 'private body',
+          buttonToken: randomUUID(),
+          createdByUserId: randomUUID(),
+          authorName: 'QA',
+          consentConfirmedAt: new Date(),
+          expiresAt: new Date(Date.now() + 3600000),
+          status: 'SENT',
+        },
+      });
+      for (const filter of [
+        'all',
+        'pending',
+        'reviewed',
+        'paused',
+        'requests',
+        'unlinked',
+      ]) {
+        expect(
+          (await customers.list('', filter)).chats.some(
+            (chat) => chat.phone === phone,
+          ),
+        ).toBe(false);
+      }
+      expect((await customers.list(phone)).chats).toHaveLength(0);
+      await expect(customers.detail(phone)).rejects.toThrow(
+        'Conversación no encontrada',
+      );
+      const updates = await customers.updates('empty');
+      expect(updates.messages.some((entry) => entry.phone === phone)).toBe(
+        false,
+      );
+      const expectedPending = await prisma.$queryRaw<
+        { count: number }[]
+      >`SELECT COUNT(DISTINCT m.phone)::int AS count FROM "WhatsappInboundMessage" m LEFT JOIN "WhatsappCustomerChat" c ON c.phone=m.phone WHERE m."phoneNumberId"='qa-number' AND m."employeeId" IS NULL AND NOT EXISTS(SELECT 1 FROM "WhatsappPrivateOpening" p WHERE p.phone=m.phone) AND (c."reviewedThrough" IS NULL OR m."createdAt">c."reviewedThrough")`;
+      expect(updates.pendingChats).toBe(expectedPending[0].count);
+      expect(
+        await prisma.whatsappInboundMessage.findUnique({
+          where: { id: message.id },
+        }),
+      ).not.toBeNull();
+      expect(
+        await prisma.whatsappCustomerChat.findUnique({ where: { phone } }),
+      ).not.toBeNull();
+    });
+    it('uses delivered office context from the same channel, excludes failed/foreign/private messages, and preserves a deferred date', async () => {
+      const initial = { ...complete, start: null, transport: null };
+      ai.extract.mockResolvedValueOnce(initial);
+      const first = await receive(
+        'Necesito una planta de 10 a 15 kVA por cuatro días',
+      );
+      const office = await prisma.whatsappOfficeMessage.create({
+        data: {
+          phone,
+          phoneNumberId: 'qa-number',
+          actorUserId: randomUUID(),
+          actorName: 'Office QA',
+          text: 'Manejamos planta hasta 8 kVA.',
+          status: 'DELIVERED',
+          sentAt: new Date(),
+        },
+      });
+      for (const [channel, status, text] of [
+        ['qa-number', 'FAILED', 'failed price'],
+        ['other-channel', 'DELIVERED', 'foreign price'],
+        ['qa-number', 'SENDING', 'unsent price'],
+      ])
+        await prisma.whatsappOfficeMessage.create({
+          data: {
+            phone,
+            phoneNumberId: channel,
+            actorUserId: randomUUID(),
+            actorName: 'Office QA',
+            text,
+            status,
+            sentAt: status === 'DELIVERED' ? new Date() : null,
+          },
+        });
+      const privateMessage = await prisma.whatsappOfficeMessage.create({
+        data: {
+          phone,
+          phoneNumberId: 'qa-number',
+          actorUserId: randomUUID(),
+          actorName: 'Private QA',
+          text: 'private body',
+          status: 'SENT',
+          sentAt: new Date(),
+        },
+      });
+      await prisma.whatsappPrivateOpening.create({
+        data: {
+          phone,
+          phoneNumberId: 'qa-number',
+          templateName: 'qa_private',
+          templateLanguage: 'es_CO',
+          openingText: 'private intro',
+          bodyText: 'private body',
+          buttonToken: randomUUID(),
+          createdByUserId: randomUUID(),
+          authorName: 'QA',
+          consentConfirmedAt: new Date(),
+          expiresAt: new Date(Date.now() + 3600000),
+          replyMessageId: privateMessage.id,
+          status: 'SENT',
+        },
+      });
+      ai.extract.mockResolvedValueOnce({
+        ...initial,
+        conversation: {
+          intent: 'QUESTION',
+          topic: 'PRICE',
+          transportConfirmed: true,
+          deferredFields: [],
+          officeAnswer: null,
+        },
+      });
+      const price = await receive('¿Cuánto vale el día?');
+      expect(price.replyText).toContain('precio');
+      expect(price.replyText).not.toContain('¿Para qué día');
+      const history = ai.extract.mock.calls.at(-1)[3];
+      expect(history).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: office.id,
+            role: 'OFFICE',
+            text: office.text,
+          }),
+          expect.objectContaining({ id: first.id, role: 'CUSTOMER' }),
+          expect.objectContaining({ id: first.id + ':reply', role: 'BOT' }),
+        ]),
+      );
+      expect(
+        history.some((entry: any) =>
+          /failed price|foreign price|unsent price|private body/.test(
+            entry.text,
+          ),
+        ),
+      ).toBe(false);
+      expect(history.some((entry: any) => entry.id === price.id)).toBe(false);
+      ai.extract.mockResolvedValueOnce({
+        ...initial,
+        conversation: {
+          intent: 'DEFER',
+          topic: null,
+          transportConfirmed: false,
+          deferredFields: ['start'],
+          officeAnswer: null,
+        },
+      });
+      const deferred = await receive(
+        'Ya te confirmo más tarde cuando hable con el maestro',
+      );
+      expect(deferred.replyText).toContain('Cuando tengas');
+      expect(deferred.replyText).not.toContain('¿Para qué día');
+      const saved = await prisma.whatsappCustomerChat.findUniqueOrThrow({
+        where: { phone },
+      });
+      expect((saved.draft as any).start).toBe('Por confirmar');
+      expect(saved.awaitingConfirmation).toBe(false);
+      ai.extract.mockImplementationOnce(async (_text, draft) => ({
+        ...draft,
+        transport: 'Recogemos en bodega',
+        conversation: {
+          intent: 'CONTINUE',
+          topic: null,
+          transportConfirmed: true,
+          deferredFields: [],
+          officeAnswer: null,
+        },
+      }));
+      const summary = await receive('Lo recogemos');
+      expect(summary.replyText).toContain('Fecha solicitada: Por confirmar');
+      expect(summary.replyText).not.toContain('¿Para qué día');
+      expect(
+        await prisma.whatsappCustomerRequest.count({ where: { phone } }),
+      ).toBe(0);
+    });
     it('retains document references and names without creating a request or interpreting the attachment', async () => {
       const msg = await receive('', phone, 'document', '998877');
       expect(msg.mediaId).toBe('998877');
