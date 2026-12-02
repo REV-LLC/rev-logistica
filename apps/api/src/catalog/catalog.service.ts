@@ -2,24 +2,22 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateCatalogOptionsDto } from './dto/update-catalog-options.dto';
 
-export const CATALOG_GROUPS = [
-  'BULK_FORMWORK_LINES',
-  'BULK_FORMWORK_WIDTHS',
-  'BULK_FORMWORK_HEIGHTS',
-  'BULK_CERTIFIED_SCAFFOLD_PARTS',
-  'BULK_CERTIFIED_SCAFFOLD_MEASURES',
-  'BULK_CERTIFIED_SCAFFOLD_WITHOUT_MEASURE',
-  'BULK_CONVENTIONAL_SCAFFOLD_PARTS',
-  'BULK_CONVENTIONAL_SCAFFOLD_MEASURES',
-  'BULK_CONVENTIONAL_SCAFFOLD_WITH_MEASURE',
-  'SERIAL_ASSET_BRANDS',
-] as const;
+import { CATALOG_GROUP_DEFINITIONS } from './catalog-groups';
 
+export const CATALOG_GROUPS = CATALOG_GROUP_DEFINITIONS.map(group => group.key);
 const CATALOG_GROUP_SET = new Set<string>(CATALOG_GROUPS);
 
 @Injectable()
 export class CatalogService {
   constructor(private readonly prisma: PrismaService) {}
+
+  listGroups() {
+    return CATALOG_GROUP_DEFINITIONS;
+  }
+
+  async listPublicOptions() {
+    return this.listOptions('CONTACT_TYPES');
+  }
 
   async listOptions(groupKey?: string) {
     if (groupKey && !CATALOG_GROUP_SET.has(groupKey)) {
@@ -47,9 +45,13 @@ export class CatalogService {
       throw new BadRequestException('Grupo de catalogo invalido');
     }
 
+    const group = CATALOG_GROUP_DEFINITIONS.find(item => item.key === groupKey)!;
     const normalized = payload.options.map((option, index) => {
-      const value = option.value.trim().toUpperCase();
-      const label = (option.label?.trim() || value).toUpperCase();
+      const value = /^(BULK_|SERIAL_ASSET_BRANDS$|EQUIPMENT_FUELS$|EQUIPMENT_SIZES$|VEHICLE_TYPES$)/.test(groupKey) ? option.value.trim().toUpperCase() : option.value.trim();
+      const label = option.label?.trim() || value;
+      if (!group.allowCustom && !group.values?.includes(value)) {
+        throw new BadRequestException(`El código ${value} no es válido para este proceso`);
+      }
       if (!value) {
         throw new BadRequestException('Las opciones no pueden estar vacias');
       }
@@ -61,6 +63,9 @@ export class CatalogService {
       };
     });
 
+    if (!normalized.some(option => option.active)) {
+      throw new BadRequestException('Debe quedar al menos una opción activa');
+    }
     const repeated = new Set<string>();
     normalized.forEach((option) => {
       if (repeated.has(option.value)) {

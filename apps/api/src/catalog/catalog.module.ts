@@ -1,3 +1,4 @@
+import { CatalogPublicController } from './catalog-public.controller';
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { PrismaModule } from '../prisma/prisma.module';
@@ -6,7 +7,7 @@ import { CatalogService } from './catalog.service';
 
 @Module({
   imports: [PrismaModule, AuthModule],
-  controllers: [CatalogController],
+  controllers: [CatalogController, CatalogPublicController],
   providers: [CatalogService],
 })
 export class CatalogModule {}

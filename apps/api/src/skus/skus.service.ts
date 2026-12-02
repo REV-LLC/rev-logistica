@@ -2,7 +2,6 @@ import { BadRequestException, Injectable, NotFoundException, Optional, Logger } 
 import { ChargeType, RentalQuantityBasis, Prisma, SkuControlType, WarehouseType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { InventoryService } from '../inventory/inventory.service';
-import { SKU_WEIGHT_UNITS } from './skus.constants';
 import { validateRentalQuantityBasis } from './rental-quantity-basis';
 import { validateImplementClassification } from '../inventory/implement-classification';
 
@@ -98,8 +97,9 @@ export class SkusService {
     }));
   }
 
-  listUnits() {
-    return SKU_WEIGHT_UNITS;
+  async listUnits() {
+    const rows = await this.prisma.catalogOption.findMany({ where: { groupKey: 'WEIGHT_UNITS', active: true }, orderBy: { sortOrder: 'asc' } });
+    return rows.map(row => row.value);
   }
   async getSku(id: string) {
     const sku = await this.prisma.sku.findUnique({ where: { id }, include: { assetFamily: true, assetSubfamily: true } });

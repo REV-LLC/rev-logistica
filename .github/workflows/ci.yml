@@ -72,10 +72,6 @@ jobs:
         if: steps.reuse.outcome != 'success' || steps.reuse.outputs.reuse != 'true'
         run: node --test apps/api/test/tracking-engine/*.test.cjs
 
-      - name: Test PDF editor text fidelity
-        if: steps.reuse.outcome != 'success' || steps.reuse.outputs.reuse != 'true'
-        run: node --test apps/api/test/pdf-editor.test.mjs
-
       - name: Test API inventory and document regressions
         if: steps.reuse.outcome != 'success' || steps.reuse.outputs.reuse != 'true'
         run: npm --workspace apps/api test -- --runInBand

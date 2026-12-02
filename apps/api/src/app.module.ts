@@ -42,7 +42,6 @@ import { EmployeeActivitiesModule } from './employee-activities/employee-activit
 import { EmployeeAffiliationsModule } from './employee-affiliations/employee-affiliations.module';
 import { OfficeAssistantModule } from './office-assistant/office-assistant.module';
 import { AttendanceModule } from './attendance/attendance.module';
-import { PdfEditorModule } from './pdf-editor/pdf-editor.controller';
 import { BulkKitsModule } from './bulk-kits/bulk-kits.module';
 import { EmployeePortalModule } from './employee-portal/employee-portal.module';
 
@@ -88,7 +87,6 @@ import { EmployeePortalModule } from './employee-portal/employee-portal.module';
     FuelModule,
     AccessoriesModule,
     OfficeAssistantModule,
-    PdfEditorModule,
     AttendanceModule,
     EmployeeActivitiesModule,
     EmployeePortalModule,
