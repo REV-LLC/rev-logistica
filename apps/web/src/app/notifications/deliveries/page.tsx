@@ -1,5 +1,7 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -337,20 +339,20 @@ export default function NotificationDeliveriesPage() {
                   onChange={(event) => setQuery(event.currentTarget.value)}
                   w={{ base: '100%', sm: 280 }}
                 />
-                <Select
+                <CatalogSelect
                   aria-label="Filtrar por canal"
                   value={channel}
                   onChange={setChannel}
                   allowDeselect={false}
-                  data={channelOptions}
+                  catalogGroup="NOTIFICATION_CHANNEL_FILTERS"
                   w={{ base: '100%', sm: 180 }}
                 />
-                <Select
+                <CatalogSelect
                   aria-label="Filtrar por estado"
                   value={status}
                   onChange={setStatus}
                   allowDeselect={false}
-                  data={statusOptions}
+                  catalogGroup="NOTIFICATION_STATUS_FILTERS"
                   w={{ base: '100%', sm: 180 }}
                 />
               </DataTableToolbar>

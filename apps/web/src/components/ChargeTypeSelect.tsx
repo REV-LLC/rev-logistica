@@ -1,13 +1,11 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import { Select, type SelectProps } from '@mantine/core';
 
 export type ChargeType = 'DAY' | 'HOUR';
 
-const CHARGE_TYPE_OPTIONS = [
-  { value: 'DAY', label: 'Por día' },
-  { value: 'HOUR', label: 'Por hora' },
-] as const;
 
 type Props = Omit<SelectProps, 'data' | 'value' | 'onChange'> & {
   value: ChargeType;
@@ -21,9 +19,9 @@ export default function ChargeTypeSelect({
   ...props
 }: Props) {
   return (
-    <Select
+    <CatalogSelect
       label={label}
-      data={CHARGE_TYPE_OPTIONS}
+      catalogGroup="CHARGE_TYPES"
       value={value}
       onChange={(nextValue) => onChange((nextValue as ChargeType | null) ?? 'DAY')}
       {...props}

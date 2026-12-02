@@ -50,7 +50,7 @@ export default function AttendanceAdmin() {
           wrap="nowrap"
         >
           <div style={{ minWidth: 0 }}>
-            <Title order={1}>Asistencia y rostros</Title>
+            <Title order={1}>Asistencia</Title>
             <Text c="dimmed">Entradas y salidas de WhatsApp y PWA.</Text>
           </div>
           <Tooltip label="Ajustes de asistencia">

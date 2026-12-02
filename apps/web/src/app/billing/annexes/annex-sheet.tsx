@@ -1,4 +1,6 @@
 "use client";
+
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import { openDatePicker } from "@/lib/date-picker";
 import glassStyles from "./annex-glass.module.css";
 import AnnexChargeEditor from "./annex-charge-editor";
@@ -691,7 +693,7 @@ export default function AnnexSheet({
           </Button>
 
           {!isDailyAnnex(input) ? (
-            <Select
+            <CatalogSelect
               aria-label="Tipo de cobro"
               size="xs"
               w={95}
@@ -701,11 +703,7 @@ export default function AnnexSheet({
                 selected.current = null;
               }}
               allowDeselect={false}
-              data={[
-                { value: "all", label: "Todos" },
-                { value: "rentals", label: "Por día" },
-                { value: "machineDays", label: "Por hora" },
-              ]}
+              catalogGroup="ANNEX_ROW_FILTERS"
             />
           ) : null}
           <Tooltip

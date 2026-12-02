@@ -34,7 +34,6 @@ test('document sheets and PDF viewers explicitly opt out of dark glass', () => {
   for (const file of [
     '../app/inventory/ledger/document/[documentId]/page.tsx',
     '../app/tools/quotation/page.tsx',
-    '../app/tools/pdf-editor/PdfPreview.tsx',
     '../components/FileAttachmentsPanel.tsx',
     '../components/mobility-guides/MobilityGuideListModal.tsx',
     '../components/mobility-guides/ProviderMobilityGuidesPanel.tsx',

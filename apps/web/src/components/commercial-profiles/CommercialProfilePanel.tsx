@@ -1,4 +1,5 @@
 "use client";
+import { useCatalogOptions } from '@/components/catalog/CatalogOptionsProvider';
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -47,6 +48,7 @@ export default function CommercialProfilePanel({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const ownScope = skuId ? 'SKU' : accessoryId ? "ACCESSORY" : "ASSET";
+  const scopeOptions = useCatalogOptions('COMMERCIAL_SCOPES');
   const [scopeType, setScopeType] = useState<CommercialScope>(ownScope);
   const [scopeIds, setScopeIds] = useState<
     Partial<Record<CommercialScope, string>>
@@ -183,9 +185,7 @@ export default function CommercialProfilePanel({
         allowDeselect={false}
         value={scopeType}
         disabled={loading || saving}
-        data={(Object.keys(scopeLabels) as CommercialScope[])
-          .filter((scope) => scope === ownScope || scopeIds[scope])
-          .map((scope) => ({ value: scope, label: scopeLabels[scope] }))}
+        data={scopeOptions.filter(option => option.value === ownScope || scopeIds[option.value as CommercialScope])}
         onChange={(scope) => {
           if (
             !scope ||

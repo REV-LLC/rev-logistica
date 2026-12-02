@@ -1,5 +1,8 @@
 'use client';
 
+import { useCatalogOptions } from '@/components/catalog/CatalogOptionsProvider';
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import AppImage from '@/components/AppImage';
 import ConfigurationEditor from '@/components/equipment-configuration/ConfigurationEditor';
 import CommercialProfilePanel from '@/components/commercial-profiles/CommercialProfilePanel';
@@ -109,37 +112,7 @@ type CreateSerializedResponse = {
   };
 };
 
-type CatalogOption = {
-  groupKey: string;
-  value: string;
-  label: string;
-  active: boolean;
-};
 
-const FUEL_OPTIONS = [
-  { value: 'GASOLINA', label: 'GASOLINA' },
-  { value: 'DIESEL', label: 'DIESEL' },
-  { value: 'ELECTRICO', label: 'ELECTRICO' },
-];
-const SIZE_OPTIONS = [
-  { value: 'EXTRA PEQUEÑO', label: 'EXTRA PEQUEÑO' },
-  { value: 'PEQUEÑO', label: 'PEQUEÑO' },
-  { value: 'MEDIANO', label: 'MEDIANO' },
-  { value: 'GRANDE', label: 'GRANDE' },
-  { value: 'EXTRA GRANDE', label: 'EXTRA GRANDE' },
-];
-const BASE_BRAND_OPTIONS = [
-  'BOBCAT',
-  'BOSCH',
-  'CATERPILLAR',
-  'DEWALT',
-  'GENIE',
-  'HILTI',
-  'HONDA',
-  'JLG',
-  'MAKITA',
-  'WACKER NEUSON',
-];
 const getWorkflowStepClassName = (isActive: boolean) =>
   `workflow-step-card ${isActive ? 'is-active' : 'is-muted'}`;
 
@@ -218,7 +191,6 @@ export default function CreateSerializedAssetForm({ initialFamilyId, initialWare
   const [families, setFamilies] = useState<AssetFamily[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [units, setUnits] = useState<string[]>([]);
-  const [catalogBrandOptions, setCatalogBrandOptions] = useState<CatalogOption[]>([]);
   const [skus, setSkus] = useState<Sku[]>([]);
   const [loadingSkus, setLoadingSkus] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -240,6 +212,7 @@ export default function CreateSerializedAssetForm({ initialFamilyId, initialWare
   const [skuSuggestionId, setSkuSuggestionId] = useState<string | null>(null);
   const [skuName, setSkuName] = useState('');
   const [skuBrand, setSkuBrand] = useState('');
+  const brandOptions = useCatalogOptions('SERIAL_ASSET_BRANDS', skuBrand);
   const [skuModel, setSkuModel] = useState('');
   const [skuYear, setSkuYear] = useState<number | ''>('');
   const [skuFuel, setSkuFuel] = useState('');
@@ -293,17 +266,15 @@ export default function CreateSerializedAssetForm({ initialFamilyId, initialWare
       setLoading(true);
       setError(null);
       try {
-        const [familyData, warehouseData, unitData, catalogBrandData] = await Promise.all([
+        const [familyData, warehouseData, unitData] = await Promise.all([
           api<AssetFamily[]>('/asset-families?controlType=SERIAL'),
           api<Warehouse[]>('/warehouses'),
           api<string[]>('/skus/units'),
-          api<CatalogOption[]>('/catalog/options?groupKey=SERIAL_ASSET_BRANDS').catch(() => []),
         ]);
         if (!mounted) return;
         setFamilies(familyData);
         setWarehouses(warehouseData);
         setUnits(unitData);
-        setCatalogBrandOptions(catalogBrandData.filter((option) => option.active));
         const assetsData = await api<Asset[]>('/assets?take=500');
         if (!mounted) return;
         setAssets(assetsData);
@@ -370,29 +341,8 @@ export default function CreateSerializedAssetForm({ initialFamilyId, initialWare
     value: family.id,
     label: family.name,
   }));
-  const unitOptions = units.map((unit) => ({ value: unit, label: unit }));
+  const unitOptions = useCatalogOptions('WEIGHT_UNITS', skuUnit);
   const skuOptions = skus.map((sku) => ({ value: sku.id, label: sku.name }));
-  const brandOptions = useMemo(
-    () => {
-      const normalizedByValue = new Map<string, { value: string; label: string }>();
-      const addBrand = (rawValue: string | null | undefined, rawLabel?: string | null) => {
-        const value = rawValue?.trim().toUpperCase();
-        if (!value) return;
-        normalizedByValue.set(value, {
-          value,
-          label: rawLabel?.trim().toUpperCase() || value,
-        });
-      };
-      catalogBrandOptions.forEach((option) => addBrand(option.value, option.label));
-      BASE_BRAND_OPTIONS.forEach((brand) => addBrand(brand));
-      const existingBrands = assets
-        .map((asset) => asset.brand?.trim().toUpperCase() ?? '')
-        .filter((brand) => brand.length > 0);
-      existingBrands.forEach((brand) => addBrand(brand));
-      return [...normalizedByValue.values()].sort((a, b) => a.label.localeCompare(b.label));
-    },
-    [assets, catalogBrandOptions],
-  );
   const skuById = useMemo(() => {
     const map = new Map<string, Sku>();
     skus.forEach((sku) => map.set(sku.id, sku));
@@ -1387,18 +1337,18 @@ export default function CreateSerializedAssetForm({ initialFamilyId, initialWare
                       max={2100}
                       allowDecimal={false}
                     />
-                    <Select
+                    <CatalogSelect
                       label="Combustible"
                       name="skuFuel"
-                      data={FUEL_OPTIONS}
+                      catalogGroup="EQUIPMENT_FUELS"
                       value={skuFuel}
                       onChange={(value) => setSkuFuel(uppercaseInputValue(value ?? ''))}
                       clearable
                     />
-                    <Select
+                    <CatalogSelect
                       label="Tamaño"
                       name="skuSize"
-                      data={SIZE_OPTIONS}
+                      catalogGroup="EQUIPMENT_SIZES"
                       value={skuSize}
                       onChange={(value) => setSkuSize(uppercaseInputValue(value ?? ''))}
                       clearable

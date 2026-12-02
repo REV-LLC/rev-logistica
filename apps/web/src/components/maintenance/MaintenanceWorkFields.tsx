@@ -1,27 +1,14 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import { Group, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core';
 
-export const MAINTENANCE_WORK_OPTIONS = [
-  'Cambio de filtro de aire',
-  'Cambio de filtro de aceite',
-  'Cambio de filtro de combustible',
-  'Cambio de aceite hidráulico',
-  'Cambio de aceite de motor',
-  'Cambio de pastillas',
-  'Cambio de discos de freno',
-  'Cambio de frenos',
-  'Alineación y balanceo',
-  'Cambio de batería',
-  'Cambio de llantas',
-  'Cambio de zapatos',
-  'Cambio de correas',
-  'Otro',
-];
 
 export function workKind(name: string) {
   const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
-  return MAINTENANCE_WORK_OPTIONS.find((option) => normalize(option) === normalize(name)) ?? 'Otro';
+  const oilKinds = ['Cambio de aceite de motor', 'Cambio de aceite hidráulico'];
+  return (oilKinds.find(option => normalize(option) === normalize(name)) ?? name.trim()) || 'Otro';
 }
 
 export function workLabel(name: string) {
@@ -57,10 +44,10 @@ export default function MaintenanceWorkFields({ value, index, existing, onChange
   const suffix = ` · trabajo ${index + 1}`;
   return (
     <Stack gap="sm">
-      {!existing ? <Select
+      {!existing ? <CatalogSelect
         label={`Trabajo realizado ${index + 1}`}
         placeholder="Selecciona el trabajo realizado"
-        data={MAINTENANCE_WORK_OPTIONS}
+        catalogGroup="MAINTENANCE_WORKS"
         value={value.kind}
         searchable
         required
@@ -77,7 +64,7 @@ export default function MaintenanceWorkFields({ value, index, existing, onChange
           </Group>
         </div>
       ) : value.kind === 'Cambio de aceite hidráulico' ? (
-        <Select label={`Referencia del aceite hidráulico (opcional)${suffix}`} placeholder="Selecciona la referencia" data={['AW68', 'ISO68']} value={value.reference || null} onChange={(reference) => onChange({ reference: reference ?? '' })} clearable />
+        <CatalogSelect label={`Referencia del aceite hidráulico (opcional)${suffix}`} placeholder="Selecciona la referencia" catalogGroup="HYDRAULIC_OILS" value={value.reference || null} onChange={(reference) => onChange({ reference: reference ?? '' })} clearable />
       ) : value.kind ? (
         <TextInput label={`${value.kind.startsWith('Cambio de filtro') ? 'Referencia del filtro (opcional)' : 'Referencia (opcional)'}${suffix}`} placeholder={value.kind.startsWith('Cambio de filtro') ? 'Escribe la referencia del filtro instalado' : 'Referencia del repuesto o servicio (opcional)'} value={value.reference} onChange={(event) => onChange({ reference: event.currentTarget.value })} />
       ) : null}

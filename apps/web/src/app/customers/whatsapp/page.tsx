@@ -1,4 +1,5 @@
 "use client";
+import { useCatalogOptions } from '@/components/catalog/CatalogOptionsProvider';
 import OfficeAttachment from "./OfficeAttachment";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -209,6 +210,7 @@ function Photo({ phone, id }: { phone: string; id: string }) {
   );
 }
 export default function CustomerWhatsappPage() {
+  const chatStatusOptions = useCatalogOptions('CHAT_STATUS_FILTERS');
   const [reviewTarget, setReviewTarget] = useState<{
     request: LinkableRequest | null;
   } | null>(null);
@@ -459,18 +461,7 @@ export default function CustomerWhatsappPage() {
                 aria-label="Estado de revisión"
                 value={status}
                 onChange={(v) => setStatus(v ?? "all")}
-                data={[
-                  { value: "all", label: "Todos los chats" },
-                  ...(listing?.profilesEnabled
-                    ? [
-                        { value: "requests", label: "Pedidos recibidos" },
-                        { value: "unlinked", label: "Contactos por registrar" },
-                      ]
-                    : []),
-                  { value: "pending", label: "Por revisar" },
-                  { value: "reviewed", label: "Revisados" },
-                  { value: "paused", label: "Bot en pausa" },
-                ]}
+                data={chatStatusOptions.filter(option => listing?.profilesEnabled || !['requests', 'unlinked'].includes(option.value))}
               />
               {!listing ? (
                 <Loader size="sm" />

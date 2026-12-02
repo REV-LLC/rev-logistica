@@ -1,4 +1,5 @@
 'use client';
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -7,7 +8,6 @@ import LedgerTable, { LedgerItem } from '@/components/LedgerTable';
 import RawJsonPanel from '@/components/RawJsonPanel';
 import { Button, Container, Group, Paper, Select, Text, Title } from '@mantine/core';
 
-const MOVEMENT_TYPES = ['OUT', 'TRANSIT', 'IN', 'ADJUST', 'ON_SITE'];
 
 type LedgerResponse = {
   items: LedgerItem[];
@@ -95,14 +95,14 @@ export default function LedgerAssetPage() {
         <Paper shadow="sm" p="xl" radius="xl" withBorder>
           <Title order={2}>Ledger de activo</Title>
           <Text c="dimmed">Asset ID: {assetId}</Text>
-          <Select
+          <CatalogSelect
             label="Movement Type"
             mt="md"
             value={movementType}
             onChange={(value) => setMovementType(value ?? '')}
             clearable
             placeholder="Todos"
-            data={MOVEMENT_TYPES.map((t) => ({ value: t, label: t }))}
+            catalogGroup="MOVEMENT_TYPES"
           />
           {error && (
             <Text c="red" mt="sm">

@@ -1,5 +1,7 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -148,9 +150,9 @@ export default function BalanceReportsPanel() {
       <Paper withBorder p={{ base: 'sm', sm: 'lg' }} radius="lg">
         <Stack gap="md">
           <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
-            <Select
+            <CatalogSelect
               label="Reporte"
-              data={balanceReportKinds}
+              catalogGroup="BALANCE_REPORT_TYPES"
               value={kind}
               allowDeselect={false}
               disabled={Boolean(busy)}
@@ -211,14 +213,10 @@ export default function BalanceReportsPanel() {
                 }}
               />
             ) : (
-              <Select
+              <CatalogSelect
                 label="Propiedad"
                 allowDeselect={false}
-                data={[
-                  { value: 'ALL', label: 'Propio y de proveedores' },
-                  { value: 'INTERNAL', label: 'Solo propio' },
-                  { value: 'PROVIDER', label: 'Solo de proveedores' },
-                ]}
+                catalogGroup="OWNERSHIP_FILTERS"
                 value={ownership}
                 disabled={Boolean(busy)}
                 onChange={(value) => {

@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { Alert, Button, Group, Modal, MultiSelect, NumberInput, Paper, Select, SimpleGrid, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
-import MaintenanceWorkFields, { MAINTENANCE_WORK_OPTIONS, workKind, workLabel, workReference, type WorkDetails } from './MaintenanceWorkFields';
+import MaintenanceWorkFields, { workKind, workLabel, workReference, type WorkDetails } from './MaintenanceWorkFields';
 import NotificationRecipientsEditor from '@/components/notifications/NotificationRecipientsEditor';
+import { useCatalogOptions } from '@/components/catalog/CatalogOptionsProvider';
 import { api } from '@/lib/api';
 import { apiErrorMessage, type AppUserOption, type MaintenancePlan, type MaintenanceScheduleType, type MaintenanceSubject, type NotificationRecipientInput } from '@/lib/maintenance-types';
 
@@ -37,12 +38,13 @@ export default function RecordMaintenanceModal({ initialItem, sessionUserId, ope
   const [recipients, setRecipients] = useState<NotificationRecipientInput[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const workOptions = useCatalogOptions('MAINTENANCE_WORKS');
   const hourly = scheduleType === 'HOURS';
   const availableItems = plans.filter((plan) => plan.active).flatMap((plan) => plan.items.filter((item) => item.active || !item.notificationTopic));
   const normalized = (name: string) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
   const options = [
     ...availableItems.map((item) => ({ value: `item:${item.id}`, label: workLabel(item.name) })),
-    ...MAINTENANCE_WORK_OPTIONS.filter((kind) => kind === 'Otro' || !availableItems.some((item) => normalized(item.name) === normalized(kind))).map((kind) => ({ value: `kind:${kind}`, label: kind })),
+    ...workOptions.filter(option => !availableItems.some(item => normalized(item.name) === normalized(option.value))).map(option => ({ value: `kind:${option.value}`, label: option.label })),
   ];
   function selectTasks(keys: string[]) {
     setTasks((current) => keys.map((key) => {

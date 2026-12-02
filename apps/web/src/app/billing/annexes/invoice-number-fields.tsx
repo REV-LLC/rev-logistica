@@ -1,4 +1,6 @@
 "use client";
+
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import { Group, Select, TextInput } from "@mantine/core";
 import { useState } from "react";
 
@@ -25,10 +27,10 @@ export function InvoiceNumberFields({
   }
   return (
     <Group align="flex-end" grow>
-      <Select
+      <CatalogSelect
         label="Prefijo"
         comboboxProps={{ withinPortal: false }}
-        data={["FE", "FV", "NC", "ND", "Otro"]}
+        catalogGroup="INVOICE_PREFIXES"
         value={prefix}
         allowDeselect={false}
         disabled={disabled}

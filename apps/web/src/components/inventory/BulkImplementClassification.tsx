@@ -1,4 +1,6 @@
 'use client';
+
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Group, Select, Stack } from '@mantine/core';
 import { api } from '@/lib/api';
@@ -30,11 +32,8 @@ export default function BulkImplementClassification({ skuId }: { skuId: string }
   }
   return <Stack gap="xs">
     <Group align="end">
-      <Select label="Clasificación" value={kind} onChange={value => setKind(value as Kind)}
-        disabled={!saved || busy} allowDeselect={false} style={{ flex: 1 }} data={[
-          { value: 'MATERIAL', label: 'Material' }, { value: 'RETURNABLE', label: 'Implemento retornable' },
-          { value: 'CONSUMABLE', label: 'Implemento consumible' },
-        ]} />
+      <CatalogSelect label="Clasificación" value={kind} onChange={value => setKind(value as Kind)}
+        disabled={!saved || busy} allowDeselect={false} style={{ flex: 1 }} catalogGroup="BULK_IMPLEMENT_TYPES" />
       <Button onClick={save} loading={busy} disabled={!kind || kind === saved}>Guardar</Button>
     </Group>
     {error ? <Alert color="red">{error}</Alert> : null}

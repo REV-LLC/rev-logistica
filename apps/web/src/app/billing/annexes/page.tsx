@@ -1,4 +1,6 @@
 "use client";
+
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import { openDatePicker } from "@/lib/date-picker";
 import { newAnnexPeriod } from "@/lib/annex-url";
 import glassStyles from "./annex-glass.module.css";
@@ -1472,14 +1474,10 @@ export default function AnnexesPage() {
               style={{ border: 0, padding: 0, margin: 0 }}
             >
               <Stack>
-                <Select
+                <CatalogSelect
                   label="Estado del día"
                   value={report.status}
-                  data={[
-                    { value: "PENDING", label: "Pendiente de confirmar" },
-                    { value: "NO_WORK", label: "No hubo trabajo" },
-                    { value: "REPORTED", label: "Hay reporte" },
-                  ]}
+                  catalogGroup="MACHINE_DAY_STATES"
                   onChange={(v) =>
                     setReport({
                       ...report,

@@ -1,4 +1,6 @@
 "use client";
+
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import { attendanceJournalTiming } from "@/lib/attendance-journal-timing";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -236,20 +238,14 @@ export default function AttendanceEmployeeCards({
   return (
     <Stack>
       <Group align="flex-end">
-        <Select
+        <CatalogSelect
           label="Período"
           value={preset}
           onChange={(value) => {
             setPreset(value);
             if (value && value !== "custom") setRange(presetRange(value));
           }}
-          data={[
-            { value: "today", label: "Hoy" },
-            { value: "last15", label: "Últimos 15 días" },
-            { value: "week", label: "Esta semana" },
-            { value: "month", label: "Este mes" },
-            { value: "custom", label: "Elegir fechas" },
-          ]}
+          catalogGroup="ATTENDANCE_PERIODS"
         />
         <TextInput
           type="date"
@@ -552,20 +548,14 @@ export default function AttendanceEmployeeCards({
       ) : (
         <>
           <Group align="flex-end">
-            <Select
+            <CatalogSelect
               label="Perfil"
               value={profile}
               allowDeselect={false}
               onChange={(value) => {
                 if (value) setProfile(value as AttendanceProfile);
               }}
-              data={[
-                { value: "operators", label: "Operarios" },
-                { value: "drivers", label: "Conductores" },
-                { value: "office", label: "Oficina y administración" },
-                { value: "others", label: "Otros perfiles" },
-                { value: "all", label: "Todos los perfiles" },
-              ]}
+              catalogGroup="ATTENDANCE_PROFILES"
             />
             <TextInput
               label="Buscar empleado"
@@ -573,15 +563,11 @@ export default function AttendanceEmployeeCards({
               value={search}
               onChange={(e) => setSearch(e.currentTarget.value)}
             />
-            <Select
+            <CatalogSelect
               label="Mostrar"
               value={status}
               onChange={setStatus}
-              data={[
-                { value: "all", label: "Todos" },
-                { value: "open", label: "Con salida pendiente" },
-                { value: "pending", label: "Con revisión pendiente" },
-              ]}
+              catalogGroup="ATTENDANCE_STATUS_FILTERS"
             />
             <Checkbox
               label="Solo con jornadas en el período"

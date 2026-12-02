@@ -1,5 +1,7 @@
 "use client";
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -128,28 +130,22 @@ export default function AttendancePunchReview() {
   return (
     <Stack>
       <Group align="end">
-        <Select
+        <CatalogSelect
           label="Tipo de marcación"
           value={kind}
           allowDeselect={false}
           onChange={(value) => {
             if (value) setKind(value);
           }}
-          data={[
-            { value: "CHECK_IN", label: "Entradas" },
-            { value: "CHECK_OUT", label: "Salidas" },
-          ]}
+          catalogGroup="ATTENDANCE_PUNCH_TYPES"
         />
-        <Select
+        <CatalogSelect
           label="Estado"
           placeholder="Todos"
           clearable
           value={status}
           onChange={setStatus}
-          data={Object.entries(statusLabels).map(([value, label]) => ({
-            value,
-            label,
-          }))}
+          catalogGroup="ATTENDANCE_REVIEW_STATES"
         />
         <Button
           variant="light"

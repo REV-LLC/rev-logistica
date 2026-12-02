@@ -1,4 +1,5 @@
 'use client';
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -194,7 +195,7 @@ export default function LedgerPage() {
 
   const handleDateRange = (value: string | null) => {
     const nextValue = value ?? 'all';
-    if (nextValue === 'custom') return;
+    if (nextValue === 'custom') { setDraftFilters(filters); setFiltersOpen(true); return; }
     const next = { ...filters, from: nextValue === 'all' ? '' : dateInputDaysAgo(Number(nextValue)), to: '' };
     updateAndFetch(next, search, nextValue as LedgerDateRange);
   };
@@ -230,21 +231,21 @@ export default function LedgerPage() {
             className={styles.search}
             style={{ flex: '1 1 240px' }}
           />
-          <Select
+          <CatalogSelect
             label="Movimiento"
             aria-label="Filtrar por movimiento"
             value={filters.movementType || 'ALL'}
             onChange={(value) => updateAndFetch({ ...filters, movementType: value === 'ALL' ? '' : value ?? '' })}
-            data={[{ value: 'ALL', label: 'Todos los movimientos' }, ...MOVEMENT_TYPES.map((value) => ({ value, label: value === 'LOSS' ? 'Pérdida / baja en obra' : value === 'OUT' ? 'Salida' : value === 'IN' ? 'Entrada' : value === 'TRANSIT' ? 'En tránsito' : value === 'ON_SITE' ? 'En obra' : 'Ajuste' }))]}
+            catalogGroup="MOVEMENT_FILTERS"
             allowDeselect={false}
             style={{ flex: '1 1 150px' }}
           />
-          <Select
+          <CatalogSelect
             label="Fecha"
             aria-label="Rango de fechas"
             value={dateRange}
             onChange={handleDateRange}
-            data={[{ value: '7', label: 'Últimos 7 días' }, { value: '30', label: 'Últimos 30 días' }, { value: '90', label: 'Últimos 90 días' }, { value: 'all', label: 'Todo el historial' }, ...(dateRange === 'custom' ? [{ value: 'custom', label: 'Fechas personalizadas', disabled: true }] : [])]}
+            catalogGroup="LEDGER_DATE_RANGES"
             allowDeselect={false}
             style={{ flex: '1 1 145px' }}
           />

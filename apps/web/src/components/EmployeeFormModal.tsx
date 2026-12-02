@@ -1,5 +1,8 @@
 'use client';
 
+import { useCatalogOptions } from '@/components/catalog/CatalogOptionsProvider';
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import type { ReactNode } from 'react';
 import { getCurrentUserRole } from '@/lib/auth';
 import {
@@ -94,18 +97,6 @@ export const emptyEmployeeForm: EmployeeForm = {
   loginActive: true,
 };
 
-export const roleOptions = [
-  { value: 'DRIVER', label: 'Conductor' },
-  { value: 'OPERATOR', label: 'Operador de horómetro' },
-  { value: 'HEAVY_MACHINERY_OPERATOR', label: 'Operario maquinaria amarilla' },
-  { value: 'MACHINIST', label: 'Machinero' },
-  { value: 'OFFICE', label: 'Oficina' },
-  { value: 'MANAGER', label: 'Gerente' },
-  { value: 'OPERATIONS_MANAGER', label: 'Jefe operaciones' },
-  { value: 'MECHANIC', label: 'Mecánico' },
-  { value: 'WAREHOUSE_KEEPER', label: 'Bodeguero' },
-  { value: 'OTHER', label: 'Otro' },
-];
 
 export const roleLabelByValue: Record<RoleValue, string> = {
   DRIVER: 'Conductor',
@@ -119,13 +110,6 @@ export const roleLabelByValue: Record<RoleValue, string> = {
   OTHER: 'Otro',
 };
 
-export const appRoleOptions = [
-  { value: 'EMPLOYEE', label: 'Empleado (solo asistencia)' },
-  { value: 'ADMIN', label: 'Admin' },
-  { value: 'OFFICE', label: 'Oficina' },
-  { value: 'DRIVER', label: 'Conductor' },
-  { value: 'OPERATOR', label: 'Operario' },
-];
 
 export const appRoleLabelByValue: Record<AppRoleValue, string> = {
   EMPLOYEE: 'Empleado (solo asistencia)',
@@ -206,6 +190,7 @@ export default function EmployeeFormModal({
   onSave,
   onChange,
 }: EmployeeFormModalProps) {
+  const accountRoleOptions = useCatalogOptions('ACCOUNT_ROLES');
   const isEditing = mode === 'edit';
   const isAdmin = getCurrentUserRole() === 'ADMIN';
   const canManageLogin = isAdmin || editingEmployee?.user?.role !== 'ADMIN';
@@ -310,7 +295,7 @@ export default function EmployeeFormModal({
           </SimpleGrid>
 
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-            <Select
+            <CatalogSelect
               label="Rol"
               value={form.role}
               onChange={(value) => {
@@ -329,7 +314,7 @@ export default function EmployeeFormModal({
                     : {}),
                 }));
               }}
-              data={roleOptions}
+              catalogGroup="EMPLOYEE_ROLES"
               allowDeselect={false}
               required
             />
@@ -461,7 +446,7 @@ export default function EmployeeFormModal({
                       loginRole: (value as AppRoleValue) ?? 'DRIVER',
                     }))
                   }
-                  data={appRoleOptions.map(option => ({ ...option, disabled: option.value === 'ADMIN' && !isAdmin }))}
+                  data={accountRoleOptions.map(option => ({ ...option, disabled: option.value === 'ADMIN' && !isAdmin }))}
                   allowDeselect={false}
                 />
               </SimpleGrid>

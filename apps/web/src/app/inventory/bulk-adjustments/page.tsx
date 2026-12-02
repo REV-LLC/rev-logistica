@@ -1,5 +1,8 @@
 'use client';
 
+import { useCatalog, useCatalogOptions } from '@/components/catalog/CatalogOptionsProvider';
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import AppImage from '@/components/AppImage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -42,12 +45,6 @@ type Warehouse = {
   type: 'OWN' | 'ALLY';
 };
 
-type CatalogOption = {
-  groupKey: string;
-  value: string;
-  label: string;
-  active: boolean;
-};
 
 type AssetSubfamily = {
   id: string;
@@ -182,76 +179,6 @@ type ProviderSkuPrice = {
   price: number;
 };
 
-const DEFAULT_FORMALETA_X_OPTIONS = [
-  '0.10',
-  '0.15',
-  '0.20',
-  '0.25',
-  '0.30',
-  '0.35',
-  '0.40',
-  '0.45',
-  '0.50',
-  '0.60',
-] as const;
-const DEFAULT_FORMALETA_Y_OPTIONS = [
-  '0.30',
-  '0.35',
-  '0.50',
-  '0.60',
-  '0.80',
-  '1.20',
-  '2.40',
-  '3.00',
-] as const;
-const DEFAULT_CERTIFIED_SCAFFOLD_PARTS = [
-  'VERTICALES',
-  'HORIZONTALES',
-  'BASE COLLAR',
-  'RUEDAS NIVELADORAS',
-  'TORNILLOS NIVELADORES',
-  'PLATAFORMA',
-  'ESCALERA PELDAÑO',
-  'ESCALERA TIPO GATO',
-  'PASAMANOS PARA ESCALERA',
-  'PASAMANOS HORIZONTAL',
-  'TORNILLO PARA PLATINA EN U',
-  'GANCHO DE SEGURIDAD',
-  'DIAGONALES',
-  'RODA PIE',
-] as const;
-const DEFAULT_CONVENTIONAL_SCAFFOLD_PARTS = [
-  'NAVE',
-  'TIJERAS',
-  'TUERCAS',
-  'RUEDAS',
-  'TABLONES',
-  'PLATAFORMAS',
-] as const;
-const DEFAULT_CONVENTIONAL_SCAFFOLD_MEASURES = ['1.00M', '1.50M'] as const;
-const DEFAULT_CONVENTIONAL_SCAFFOLD_PARTS_WITH_MEASURE = [
-  'NAVE',
-  'TIJERAS',
-];
-const DEFAULT_CERTIFIED_SCAFFOLD_MEASURES = [
-  '0.50M',
-  '0.70M',
-  '1.00M',
-  '1.40M',
-  '2.00M',
-  '2.50M',
-  '3.00M',
-] as const;
-const DEFAULT_CERTIFIED_SCAFFOLD_PARTS_WITHOUT_MEASURE = [
-  'BASE COLLAR',
-  'RUEDAS NIVELADORAS',
-  'TORNILLOS NIVELADORES',
-  'ESCALERA PELDAÑO',
-  'ESCALERA TIPO GATO',
-  'PASAMANOS PARA ESCALERA',
-  'TORNILLO PARA PLATINA EN U',
-  'GANCHO DE SEGURIDAD',
-];
 
 const CANONICAL_JACK_REFERENCES = [
   { reference: 'EXTRA CORTO', name: 'GATO EXTRA CORTO (1.00 M)', lengthMeters: 1 },
@@ -382,7 +309,7 @@ export default function AddBulkStockPage() {
   const [kitPrefix, setKitPrefix] = useState('');
   const [globalBulkSkus, setGlobalBulkSkus] = useState<GlobalBulkSku[]>([]);
   const [weightUnits, setWeightUnits] = useState<string[]>([]);
-  const [catalogOptions, setCatalogOptions] = useState<CatalogOption[]>([]);
+  const { options: catalogOptions } = useCatalog();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -398,8 +325,8 @@ export default function AddBulkStockPage() {
   const [isItemConfigured, setIsItemConfigured] = useState(false);
   const [confirmAttempted, setConfirmAttempted] = useState(false);
 
-  const [formaletaX, setFormaletaX] = useState<string>(DEFAULT_FORMALETA_X_OPTIONS[0]);
-  const [formaletaY, setFormaletaY] = useState<string>(DEFAULT_FORMALETA_Y_OPTIONS[0]);
+  const [formaletaX, setFormaletaX] = useState<string>('');
+  const [formaletaY, setFormaletaY] = useState<string>('');
   const [formaletaZ, setFormaletaZ] = useState<string>('0.30');
   const [formaletaLine, setFormaletaLine] = useState<FormaletaLine>('FORMALETA');
   const [formaletaIsAccessory, setFormaletaIsAccessory] = useState(false);
@@ -477,17 +404,15 @@ export default function AddBulkStockPage() {
       setLoading(true);
       setError(null);
       try {
-        const [warehouseData, weightUnitData, catalogData, familyData, skuData] = await Promise.all([
+        const [warehouseData, weightUnitData, familyData, skuData] = await Promise.all([
           api<Warehouse[]>('/warehouses'),
           api<string[]>('/skus/units'),
-          api<CatalogOption[]>('/catalog/options').catch(() => []),
           api<AssetFamily[]>('/asset-families?controlType=BULK'),
           api<GlobalBulkSku[]>('/skus?controlType=BULK'),
         ]);
         if (!mounted) return;
         setWarehouses(warehouseData);
         setWeightUnits(weightUnitData);
-        setCatalogOptions(catalogData.filter((option) => option.active));
         setBulkFamilies(familyData);
         setGlobalBulkSkus(skuData.filter((sku) => sku.active));
 
@@ -678,15 +603,15 @@ export default function AddBulkStockPage() {
     value: item.skuId,
     label: `${item.skuName ?? item.name ?? item.skuId} · ${item.category ?? 'Sin familia'} · ${item.quantity}`,
   }));
-  const catalogGroupOptions = (groupKey: string, fallback: readonly string[]) => {
+  const catalogGroupOptions = (groupKey: string) => {
     const options = catalogOptions
-      .filter((option) => option.groupKey === groupKey)
+      .filter((option) => option.groupKey === groupKey && option.active)
       .map((option) => ({ value: option.value, label: option.label }));
 
-    return options.length ? options : fallback.map((value) => ({ value, label: value }));
+    return options;
   };
-  const catalogGroupValues = (groupKey: string, fallback: readonly string[]) =>
-    catalogGroupOptions(groupKey, fallback).map((option) => option.value);
+  const catalogGroupValues = (groupKey: string) =>
+    catalogGroupOptions(groupKey).map((option) => option.value);
   const typeOptions = bulkFamilies.map((family) => ({ value: family.id, label: family.name }));
   const selectedFamily = bulkFamilies.find((family) => family.id === itemTypeSelection) ?? null;
   useEffect(() => {
@@ -706,37 +631,28 @@ export default function AddBulkStockPage() {
     value: subfamily.id,
     label: subfamily.name,
   }));
-  const weightUnitOptions = weightUnits.map((unit) => ({ value: unit, label: unit }));
-  const configuredFormaletaLines = catalogGroupOptions('BULK_FORMWORK_LINES', [
-    'FORMALETA',
-    'FORMALETA_SARDINEL',
-  ]);
-  const formaletaLineOptions = configuredFormaletaLines.some((option) => option.value === 'RINCONERA')
-    ? configuredFormaletaLines
-    : [...configuredFormaletaLines, { value: 'RINCONERA', label: 'RINCONERA' }];
-  const formaletaXOptions = catalogGroupOptions('BULK_FORMWORK_WIDTHS', DEFAULT_FORMALETA_X_OPTIONS);
-  const formaletaYOptions = catalogGroupOptions('BULK_FORMWORK_HEIGHTS', DEFAULT_FORMALETA_Y_OPTIONS);
+  const weightUnitOptions = useCatalogOptions('WEIGHT_UNITS');
+  const configuredFormaletaLines = catalogGroupOptions('BULK_FORMWORK_LINES');
+  const formaletaLineOptions = configuredFormaletaLines;
+  const formaletaXOptions = catalogGroupOptions('BULK_FORMWORK_WIDTHS');
+  const formaletaYOptions = catalogGroupOptions('BULK_FORMWORK_HEIGHTS');
   const certifiedScaffoldPartOptions = catalogGroupOptions(
-    'BULK_CERTIFIED_SCAFFOLD_PARTS',
-    DEFAULT_CERTIFIED_SCAFFOLD_PARTS,
+    'BULK_CERTIFIED_SCAFFOLD_PARTS'
   );
   const conventionalScaffoldPartOptions = catalogGroupOptions(
-    'BULK_CONVENTIONAL_SCAFFOLD_PARTS',
-    DEFAULT_CONVENTIONAL_SCAFFOLD_PARTS,
+    'BULK_CONVENTIONAL_SCAFFOLD_PARTS'
   );
   const conventionalScaffoldMeasureOptions = catalogGroupOptions(
-    'BULK_CONVENTIONAL_SCAFFOLD_MEASURES',
-    DEFAULT_CONVENTIONAL_SCAFFOLD_MEASURES,
-  ).map((option) => ({ ...option, label: formatMeterMeasure(option.value) }));
+    'BULK_CONVENTIONAL_SCAFFOLD_MEASURES'
+  ).map((option) => ({ ...option, label: option.label === option.value ? formatMeterMeasure(option.value) : option.label }));
   const certifiedScaffoldMeasureOptions = catalogGroupOptions(
-    'BULK_CERTIFIED_SCAFFOLD_MEASURES',
-    DEFAULT_CERTIFIED_SCAFFOLD_MEASURES,
-  ).map((option) => ({ ...option, label: formatMeterMeasure(option.value) }));
+    'BULK_CERTIFIED_SCAFFOLD_MEASURES'
+  ).map((option) => ({ ...option, label: option.label === option.value ? formatMeterMeasure(option.value) : option.label }));
   const certifiedScaffoldPartsWithoutMeasure = new Set(
-    catalogGroupValues('BULK_CERTIFIED_SCAFFOLD_WITHOUT_MEASURE', DEFAULT_CERTIFIED_SCAFFOLD_PARTS_WITHOUT_MEASURE),
+    catalogGroupValues('BULK_CERTIFIED_SCAFFOLD_WITHOUT_MEASURE'),
   );
   const conventionalScaffoldPartsWithMeasure = new Set(
-    catalogGroupValues('BULK_CONVENTIONAL_SCAFFOLD_WITH_MEASURE', DEFAULT_CONVENTIONAL_SCAFFOLD_PARTS_WITH_MEASURE),
+    catalogGroupValues('BULK_CONVENTIONAL_SCAFFOLD_WITH_MEASURE'),
   );
   const isCertifiedScaffold =
     selectedFamilyCode === 'ANDAMIO_CERTIFICADO' || selectedFamilyKey === 'ANDAMIO_CERTIFICADO';
@@ -1000,8 +916,8 @@ export default function AddBulkStockPage() {
 
     const defaultWeightUnit = (weightUnits[0] as WeightUnit | undefined) ?? '';
     if (type === 'FORMALETA') {
-      setFormaletaX(formaletaXOptions[0]?.value ?? DEFAULT_FORMALETA_X_OPTIONS[0]);
-      setFormaletaY(formaletaYOptions[0]?.value ?? DEFAULT_FORMALETA_Y_OPTIONS[0]);
+      setFormaletaX(formaletaXOptions[0]?.value ?? '');
+      setFormaletaY(formaletaYOptions[0]?.value ?? '');
       setFormaletaZ('0.30');
       setFormaletaLine('FORMALETA');
       setFormaletaIsAccessory(false);
@@ -1041,8 +957,8 @@ export default function AddBulkStockPage() {
     setIsItemConfigured(false);
     setConfirmAttempted(false);
 
-    setFormaletaX(formaletaXOptions[0]?.value ?? DEFAULT_FORMALETA_X_OPTIONS[0]);
-    setFormaletaY(formaletaYOptions[0]?.value ?? DEFAULT_FORMALETA_Y_OPTIONS[0]);
+    setFormaletaX(formaletaXOptions[0]?.value ?? '');
+    setFormaletaY(formaletaYOptions[0]?.value ?? '');
     setFormaletaZ('0.30');
     setFormaletaLine('FORMALETA');
     setFormaletaIsAccessory(false);
@@ -2129,8 +2045,8 @@ export default function AddBulkStockPage() {
                                       setFormaletaX('0.10');
                                       setFormaletaY('0.10');
                                     } else {
-                                      setFormaletaX(formaletaXOptions[0]?.value ?? DEFAULT_FORMALETA_X_OPTIONS[0]);
-                                      setFormaletaY(formaletaYOptions[0]?.value ?? DEFAULT_FORMALETA_Y_OPTIONS[0]);
+                                      setFormaletaX(formaletaXOptions[0]?.value ?? '');
+                                      setFormaletaY(formaletaYOptions[0]?.value ?? '');
                                     }
                                     setIsItemConfigured(false);
                                   }}
@@ -2166,14 +2082,14 @@ export default function AddBulkStockPage() {
                                       label="Ancho X (m)"
                                       data={formaletaXOptions.map((option) => ({
                                         value: option.value,
-                                        label: formatMeasure(Number(option.value)),
+                                        label: option.label === option.value ? formatMeasure(Number(option.value)) : option.label,
                                       }))}
                                       value={formaletaX}
                                       onChange={(value) => {
                                         setFormaletaX(
                                           value
                                             ?? formaletaXOptions[0]?.value
-                                            ?? DEFAULT_FORMALETA_X_OPTIONS[0],
+                                            ?? '',
                                         );
                                         setIsItemConfigured(false);
                                       }}
@@ -2183,11 +2099,11 @@ export default function AddBulkStockPage() {
                                       label="Alto Y (m)"
                                       data={formaletaYOptions.map((option) => ({
                                         value: option.value,
-                                        label: formatMeasure(Number(option.value)),
+                                        label: option.label === option.value ? formatMeasure(Number(option.value)) : option.label,
                                       }))}
                                       value={formaletaY}
                                       onChange={(value) => {
-                                        setFormaletaY(value ?? formaletaYOptions[0]?.value ?? DEFAULT_FORMALETA_Y_OPTIONS[0]);
+                                        setFormaletaY(value ?? formaletaYOptions[0]?.value ?? '');
                                         setIsItemConfigured(false);
                                       }}
                                       required
@@ -2335,12 +2251,9 @@ export default function AddBulkStockPage() {
                                 <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
                                   Referencia de gato
                                 </Text>
-                                <Select
+                                <CatalogSelect
                                   label="Referencia"
-                                  data={CANONICAL_JACK_REFERENCES.map((reference) => ({
-                                    value: reference.name,
-                                    label: `${reference.reference} · ${reference.lengthMeters.toFixed(2)} M`,
-                                  }))}
+                                  catalogGroup="JACK_REFERENCES"
                                   value={genericSkuName || null}
                                   onChange={(value) => {
                                     setGenericSkuName(value ?? '');
@@ -2489,12 +2402,9 @@ export default function AddBulkStockPage() {
                                 decimalSeparator=","
                                 placeholder="Ej: 30,00"
                               />
-                              <Select
+                              <CatalogSelect
                                 label="Compatibilidad (opcional)"
-                                data={['20', '30', '40', '60', '90'].map((value) => ({
-                                  value,
-                                  label: `${value} LB`,
-                                }))}
+                                catalogGroup="FORMWORK_COMPATIBILITY"
                                 value={genericCompatibilityLb}
                                 onChange={(value) => {
                                   setGenericCompatibilityLb(value);

@@ -64,11 +64,6 @@ export function requestTypeColor(type: string) {
   return type === 'REMISSION' ? 'green' : type === 'RETURN' ? 'red' : 'gray';
 }
 
-export const FUEL_OPTIONS = [
-  { value: 'GASOLINA', label: 'Gasolina' },
-  { value: 'DIESEL', label: 'Diesel' },
-  { value: 'ELECTRICO', label: 'Electrico' },
-];
 
 export function normalizeQuantityInput(value: string | number, fallback = 1) {
   if (typeof value === 'number') {

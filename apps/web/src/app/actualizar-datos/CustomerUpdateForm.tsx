@@ -1,5 +1,7 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import AppImage from '@/components/AppImage';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActionIcon, Alert, Button, Loader, Select, TextInput } from '@mantine/core';
@@ -179,7 +181,7 @@ export default function CustomerUpdateForm({ token }: { token: string }) {
       {screen === 'contacts' ? <><section className={styles.section}><h2>Empresa</h2><div className={styles.companyGrid}><TextInput label="Razón social" value={company.name} disabled /><TextInput label="NIT" value={company.nitOrId} disabled /><TextInput required label="Nombre de quien actualiza" placeholder="Tu nombre completo" leftSection={<IconUser size={17} />} value={updatedBy} onChange={(e) => setUpdatedBy(e.currentTarget.value)} /></div></section>
       <section className={styles.section}><h2>Contactos de la empresa</h2><p className={styles.helper}>Agrega los teléfonos y correos que usa tu empresa. En la siguiente pantalla elegirás cuáles recibirán los documentos.</p>
         <div className={styles.contacts}>{contacts.map((contact) => <div className={styles.contactRow} key={contact.id}>
-          <Select label="Tipo de contacto" data={types} value={contact.type} onChange={(value) => updateContact(contact.id, { type: value as ContactType })} />
+          <CatalogSelect label="Tipo de contacto" catalogGroup="CONTACT_TYPES" value={contact.type} onChange={(value) => updateContact(contact.id, { type: value as ContactType })} />
           <TextInput label="Nombre o área" placeholder="Ej. Recepción" value={contact.label} onChange={(e) => updateContact(contact.id, { label: e.currentTarget.value })} />
           <TextInput label="Teléfono / WhatsApp" inputMode="tel" placeholder="300 123 4567" value={contact.phone} onChange={(e) => updateContact(contact.id, { phone: e.currentTarget.value })} />
           <TextInput label="Correo" type="email" placeholder="correo@empresa.com" value={contact.email} onChange={(e) => updateContact(contact.id, { email: e.currentTarget.value })} />

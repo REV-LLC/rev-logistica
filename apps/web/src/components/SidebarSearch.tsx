@@ -1,10 +1,13 @@
 'use client';
 
-import { useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { ActionIcon, Combobox, Group, ScrollArea, Stack, Text, TextInput, useCombobox } from '@mantine/core';
 import { IconArrowRight, IconSearch, IconX } from '@tabler/icons-react';
-import { searchNavigation, type NavigationSearchEntry } from '@/lib/navigation-search';
+import { api } from '@/lib/api';
+import { getCurrentUserRole } from '@/lib/auth';
+import { viewportComboboxProps } from '@/lib/select-positioning';
+import { buildAssetSearchEntries, type AssetSearchResult, searchNavigation, type NavigationSearchEntry } from '@/lib/navigation-search';
 import { usePageNavigation } from './PageNavigationContext';
 
 export default function SidebarSearch({ entries, onNavigate }: {
@@ -17,13 +20,30 @@ export default function SidebarSearch({ entries, onNavigate }: {
   const navigateAfterEntrance = usePageNavigation();
   const [navigating, startNavigation] = useTransition();
   const combobox = useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() });
-  const results = searchNavigation(entries, query);
+  const [assets, setAssets] = useState<{ query: string; entries: NavigationSearchEntry[] }>({ query: '', entries: [] });
+  const [assetStatus, setAssetStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const role = getCurrentUserRole();
+  const canSearchAssets = role != null && ['ADMIN', 'OFFICE'].includes(role);
+  const normalizedQuery = query.trim();
+  useEffect(() => {
+    if (!canSearchAssets || normalizedQuery.length < 2) { setAssetStatus('idle'); return; }
+    const controller = new AbortController();
+    setAssetStatus('loading');
+    const timer = window.setTimeout(() => {
+      api<AssetSearchResult[]>(`/assets?search=${encodeURIComponent(normalizedQuery)}&take=12`, { signal: controller.signal, redirectOnAuthError: false })
+        .then(items => { if (!controller.signal.aborted) { setAssets({ query: normalizedQuery, entries: buildAssetSearchEntries(items) }); setAssetStatus('idle'); } })
+        .catch(() => { if (!controller.signal.aborted) setAssetStatus('error'); });
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [canSearchAssets, normalizedQuery]);
+  const navigationResults = searchNavigation(entries, query);
+  const assetResults = canSearchAssets && normalizedQuery.length >= 2 && assets.query === normalizedQuery ? assets.entries : [];
+  const results = [...navigationResults, ...assetResults];
 
   return (
     <Combobox
       store={combobox}
-      position="bottom-start"
-      middlewares={{ flip: true, shift: true }}
+      {...viewportComboboxProps}
       onOptionSubmit={href => {
         if (!results.some(entry => entry.href === href)) return;
         combobox.closeDropdown();
@@ -41,7 +61,7 @@ export default function SidebarSearch({ entries, onNavigate }: {
           ref={input}
           aria-label="Buscar en la aplicación"
           data-page-loading={navigating ? 'true' : 'false'}
-          placeholder="Buscar en la aplicación"
+          placeholder="Buscar páginas o equipos"
           leftSection={<IconSearch size={17} aria-hidden="true" />}
           value={query}
           autoComplete="off"
@@ -78,7 +98,7 @@ export default function SidebarSearch({ entries, onNavigate }: {
       </Combobox.Target>
       <Combobox.Dropdown>
         <Combobox.Options aria-label="Destinos de navegación">
-          <ScrollArea.Autosize mah="min(360px, 50dvh)" type="auto">
+          <ScrollArea.Autosize mah="min(360px, 50dvh, var(--select-available-height, 360px))" type="auto">
             {results.length ? results.map(entry => (
               <Combobox.Option key={entry.href} value={entry.href} aria-label={entry.label}>
                 <Group wrap="nowrap" justify="space-between" gap="xs">
@@ -89,7 +109,9 @@ export default function SidebarSearch({ entries, onNavigate }: {
                   <IconArrowRight size={15} aria-hidden="true" style={{ flexShrink: 0 }} />
                 </Group>
               </Combobox.Option>
-            )) : <Combobox.Empty>No se encontraron páginas</Combobox.Empty>}
+            )) : <Combobox.Empty>No se encontraron páginas ni equipos</Combobox.Empty>}
+            {canSearchAssets && assetStatus === 'loading' ? <Text size="xs" c="dimmed" p="xs" role="status">Buscando equipos…</Text> : null}
+            {canSearchAssets && assetStatus === 'error' ? <Text size="xs" c="red" p="xs" role="status">No se pudieron consultar los equipos.</Text> : null}
           </ScrollArea.Autosize>
         </Combobox.Options>
       </Combobox.Dropdown>

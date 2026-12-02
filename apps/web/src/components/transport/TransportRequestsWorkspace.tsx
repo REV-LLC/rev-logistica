@@ -1,4 +1,6 @@
 'use client';
+
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import { restoreDocumentComposition } from './request-items';
 import { getRequestInventorySourceMode, getRequestSourceWarehouseId, type RequestInventorySourceMode } from './request-inventory-source';
 
@@ -925,10 +927,10 @@ export default function TransportRequestsWorkspace({
   };
 
   const renderDamageFields = (item: SelectedItem, index: number) => {
-    if (docType !== 'RETURN') return item.deliveryFuelSelectable ? <Select
+    if (docType !== 'RETURN') return item.deliveryFuelSelectable ? <CatalogSelect
       label="Esta entrega va con motor"
       placeholder="Eléctrico o gasolina"
-      data={[{ value: 'ELECTRICO', label: 'Eléctrico' }, { value: 'GASOLINA', label: 'Gasolina' }]}
+      catalogGroup="DELIVERY_MOTOR_TYPES"
       value={item.deliveryFuel ?? null}
       onChange={value => { updateSelected(index, { deliveryFuel: value as SelectedItem['deliveryFuel'] }); setError(null); }}
       required mt="xs" /> : null;

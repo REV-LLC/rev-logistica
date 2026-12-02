@@ -1,5 +1,7 @@
 "use client";
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, NumberInput, Select, Stack, TextInput } from '@mantine/core';
 import { api } from '@/lib/api';
@@ -74,9 +76,8 @@ export default function NewImplementForm({ initialFamilyId, initialOwnerWarehous
   return <Stack>
     {error ? <Alert color="red">{error}</Alert> : null}
     <TextInput label="Nombre" value={name} maxLength={160} required disabled={busy} onChange={event => setName(event.currentTarget.value)} />
-    <Select label="Cómo se controla" value={control} allowDeselect={false} disabled={busy || loading}
-      data={[{value:'INDIVIDUAL',label:'Unidad individual'}, {value:'RETURNABLE',label:'Por cantidad · Se devuelve'},
-        {value:'CONSUMABLE',label:'Por cantidad · Se consume'}]}
+    <CatalogSelect label="Cómo se controla" value={control} allowDeselect={false} disabled={busy || loading}
+      catalogGroup="IMPLEMENT_CONTROL_TYPES"
       onChange={value => { if (!value) return; setControl(value as typeof control);
         const nextType = value === 'INDIVIDUAL' ? 'SERIAL' : 'BULK';
         setFamilyId(families.find(item => item.id === initialFamilyId && item.controlType === nextType)?.id ?? null);

@@ -1,4 +1,6 @@
 'use client';
+
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import {
   Alert,
   Button,
@@ -11,7 +13,6 @@ import {
   TextInput,
 } from '@mantine/core';
 import type { Dispatch, SetStateAction } from 'react';
-import { FUEL_OPTIONS } from './request-formatting';
 
 type Props = {
   ownerName: string;
@@ -127,9 +128,9 @@ export default function ApprovalCreateAssetDialog({
             min={1900}
             max={2100}
           />
-          <Select
+          <CatalogSelect
             label="Combustible (opcional)"
-            data={FUEL_OPTIONS}
+            catalogGroup="EQUIPMENT_FUELS"
             value={createSerialFuel}
             onChange={(value) => setCreateSerialFuel(value)}
             clearable
