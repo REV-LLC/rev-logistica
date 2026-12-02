@@ -42,8 +42,10 @@ if (url) {
     );
     const original = { ...process.env };
     let phone: string;
+    const { intakeMemory: _initialMemory, ...completeBase } =
+      emptyCustomerDraft();
     const complete = {
-      ...emptyCustomerDraft(),
+      ...completeBase,
       contactName: 'Persona QA',
       items: [
         { equipment: 'rana compactadora', quantity: 2 },
@@ -128,6 +130,114 @@ if (url) {
     afterAll(async () => {
       await prisma.$disconnect();
       process.env = original;
+    });
+    it('persists a deferred quantity without repeating it after unrelated details or a new worker instance', async () => {
+      const order = {
+        ...complete,
+        items: [{ equipment: 'planta de 10 a 15 kVA', quantity: null }],
+        start: null,
+        transport: null,
+      };
+      ai.extract.mockResolvedValueOnce(order);
+      expect((await receive('Necesito planta por 4 días')).replyText).toContain(
+        '¿Cuántas unidades',
+      );
+      ai.extract.mockResolvedValueOnce({
+        ...order,
+        conversation: {
+          intent: 'DEFER',
+          topic: null,
+          transportConfirmed: false,
+          deferredFields: [],
+          officeAnswer: null,
+        },
+      });
+      await receive('Te confirmo después de hablar con el maestro');
+      let saved = await prisma.whatsappCustomerChat.findUniqueOrThrow({
+        where: { phone },
+      });
+      expect((saved.draft as any).intakeMemory.deferred).toContain('quantity');
+      for (const text of [
+        'Sería para cuatro días',
+        '¿Ustedes dónde están?',
+        'Quedamos pendientes',
+      ]) {
+        ai.extract.mockResolvedValueOnce({
+          ...order,
+          conversation: {
+            intent: text.includes('¿') ? 'QUESTION' : 'CONTINUE',
+            topic: text.includes('¿') ? 'LOCATION' : null,
+            transportConfirmed: false,
+            deferredFields: [],
+            officeAnswer: null,
+          },
+        });
+        const message = await receive(text);
+        expect(message.replyText).not.toContain('¿Cuántas');
+        expect(message.replyText).not.toContain('¿Para qué día');
+      }
+      saved = await prisma.whatsappCustomerChat.findUniqueOrThrow({
+        where: { phone },
+      });
+      expect((saved.draft as any).items[0].quantity).toBeNull();
+      const secondWorker = new WhatsappCustomerService(prisma, ai as any);
+      ai.extract.mockResolvedValueOnce({
+        ...order,
+        items: [{ equipment: 'planta de 10 a 15 kVA', quantity: 2 }],
+      });
+      const later = await prisma.whatsappInboundMessage.create({
+        data: {
+          providerMessageId: 'qa-' + randomUUID(),
+          phone,
+          phoneNumberId: 'qa-number',
+          type: 'text',
+          text: 'Son dos plantas',
+          sentAt: new Date(),
+        },
+      });
+      await secondWorker.process(later);
+      expect(
+        (
+          await prisma.whatsappInboundMessage.findUniqueOrThrow({
+            where: { id: later.id },
+          })
+        ).replyText,
+      ).not.toContain('¿Cuántas');
+      saved = await prisma.whatsappCustomerChat.findUniqueOrThrow({
+        where: { phone },
+      });
+      expect((saved.draft as any).items[0].quantity).toBe(2);
+      expect((saved.draft as any).intakeMemory.deferred).not.toContain(
+        'quantity',
+      );
+    });
+    it('keeps a partial-review summary confirmation tied to its original sent message without repeating the summary or inventing quantity', async () => {
+      const order = {
+        ...complete,
+        items: [{ equipment: 'planta', quantity: null }],
+      };
+      ai.extract.mockResolvedValue(order);
+      const first = await receive('Necesito planta');
+      expect(first.replyText).toContain('¿Cuántas');
+      const summary = await receive('Por cuatro días');
+      expect(summary.replyText).toContain('Cantidad por confirmar');
+      const repeated = await receive('Anota eso por favor');
+      expect(repeated.replyText).not.toContain('Solicitud de alquiler');
+      expect(repeated.replyText).not.toContain('¿Cuántas');
+      expect(
+        (
+          await prisma.whatsappCustomerChat.findUniqueOrThrow({
+            where: { phone },
+          })
+        ).confirmationMessageId,
+      ).toBe(summary.id);
+      await receive('sí');
+      const requests = await prisma.whatsappCustomerRequest.findMany({
+        where: { phone },
+      });
+      expect(requests).toHaveLength(1);
+      expect((requests[0].details as any).items[0].quantity).toBeNull();
+      expect(requests[0].sourceMessageId).not.toBe(first.id);
     });
     it('hides special private chats from every inbox filter, detail links and incoming-message notifications without deleting them', async () => {
       ai.extract.mockResolvedValueOnce(complete);

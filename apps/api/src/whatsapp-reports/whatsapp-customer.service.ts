@@ -259,6 +259,7 @@ export class WhatsappCustomerService {
       let reply: string | null = null;
       let handoff = false;
       let submit = false;
+      let preserveConfirmation = false;
       const command = ['audio', 'document'].includes(message.type)
         ? ''
         : normalized(message.text);
@@ -332,6 +333,7 @@ export class WhatsappCustomerService {
             draft = response.draft;
             awaitingConfirmation = response.awaitingConfirmation;
             reply = response.reply;
+            preserveConfirmation = response.summaryRepeated === true;
           } catch {
             paused = true;
             handoff = true;
@@ -377,7 +379,11 @@ export class WhatsappCustomerService {
             paused,
             lastCustomerAt: message.sentAt,
             confirmationMessageId:
-              !submit && awaitingConfirmation && reply ? message.id : null,
+              !submit && awaitingConfirmation && reply
+                ? preserveConfirmation
+                  ? chat.confirmationMessageId
+                  : message.id
+                : null,
             leaseToken: null,
             leaseUntil: new Date(0),
           },
