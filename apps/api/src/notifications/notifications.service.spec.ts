@@ -291,6 +291,96 @@ describe('NotificationsService', () => {
     });
   });
 
+  it.each(['DAY', 'HOUR'])(
+    'sends %s equipment maintenance using the readable name rather than the internal code',
+    async (chargeType) => {
+      const topic = {
+        id: 'topic-readable',
+        entityType: 'MAINTENANCE_ITEM',
+        entityId: 'item-readable',
+        eventType: 'MAINTENANCE_DUE',
+        recipients: [
+          {
+            userId: 'user-1',
+            whatsappEnabled: true,
+            user: {
+              email: 'qa@example.test',
+              employee: {
+                name: 'QA',
+                lastName: 'Office',
+                phone: '+573001234567',
+              },
+            },
+          },
+        ],
+      };
+      const asset = {
+        id: 'asset-readable',
+        publicCode:
+          'CUT-20260729-BODEGA_PRINCIPAL_D-CORTADORA_DE_CONCR-001-58145BC8',
+        description: null,
+        internalNumber: 3,
+        hourMeter: 250,
+        sku: { name: 'MINICARGADOR', chargeType },
+        warehouseOwner: { name: 'Motavita' },
+      };
+      const item = {
+        id: 'item-readable',
+        planId: 'plan-readable',
+        name: 'Cambio de aceite',
+        instructions: null,
+        intervalHours: 250,
+        warningHours: 10,
+        baselineHours: 0,
+        intervalDays: 30,
+        warningDays: 7,
+        baselineDate: new Date(Date.now() - 31 * 86400000),
+        createdAt: new Date(Date.now() - 31 * 86400000),
+        completions: [],
+        plan: { name: 'MOTOR', asset, vehicle: null },
+      };
+      const prisma = {
+        notificationTopic: { findMany: jest.fn().mockResolvedValue([topic]) },
+        vehicle: { findMany: jest.fn().mockResolvedValue([]) },
+        maintenanceItem: { findMany: jest.fn().mockResolvedValue([item]) },
+        notificationDelivery: {
+          findUnique: jest.fn().mockResolvedValue(null),
+          upsert: jest.fn().mockResolvedValue({ id: 'delivery-readable' }),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+      };
+      const transport = {
+        sendWhatsapp: jest
+          .fn()
+          .mockResolvedValue({ sent: true, providerMessageId: 'wamid.qa' }),
+      };
+      const service = new NotificationsService(
+        prisma as any,
+        transport as any,
+        settings as any,
+      );
+      await expect(service.dispatchNotifications()).resolves.toMatchObject({
+        sent: 1,
+        failed: 0,
+      });
+      const message = transport.sendWhatsapp.mock.calls[0][1];
+      expect(message.title).toBe('Mantenimiento de MINICARGADOR #3 · Motavita');
+      expect(message.body).toContain('Cambio de aceite');
+      expect(JSON.stringify(message)).not.toContain(asset.publicCode);
+      expect(
+        prisma.maintenanceItem.findMany.mock.calls[0][0].include.plan.include
+          .asset.include,
+      ).toMatchObject({
+        sku: { select: { name: true, chargeType: true } },
+        warehouseOwner: { select: { name: true } },
+      });
+      expect(
+        prisma.notificationDelivery.upsert.mock.calls[0][0].create,
+      ).toMatchObject({ topicId: topic.id, userId: 'user-1' });
+    },
+  );
+
   it('dispatches alerts only through WhatsApp', async () => {
     const service = new NotificationsService(
       {} as any,
@@ -503,7 +593,7 @@ describe('NotificationsService', () => {
       unit: 'DAYS',
       intervalDays: 30,
       remainingDays: 5,
-      entity: { id: 'asset-1', type: 'ASSET', label: 'EQ-001' },
+      entity: { id: 'asset-1', type: 'ASSET', label: 'Equipo diario' },
     });
   });
 

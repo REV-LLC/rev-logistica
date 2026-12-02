@@ -11,6 +11,7 @@ import {
   TaskStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { assetDisplayName } from '../accessories/asset-display';
 import { SettingsService } from '../settings/settings.service';
 import { hourMeterReminderOccurrence } from './hour-meter-reminder';
 import {
@@ -463,7 +464,12 @@ export class NotificationsService {
         include: {
           plan: {
             include: {
-              asset: { include: { sku: { select: { chargeType: true } } } },
+              asset: {
+                include: {
+                  sku: { select: { chargeType: true, name: true } },
+                  warehouseOwner: { select: { name: true } },
+                },
+              },
               vehicle: {
                 include: {
                   hourReadings: { orderBy: { hours: 'desc' }, take: 1 },
@@ -786,8 +792,9 @@ export class NotificationsService {
 
   private maintenanceReminder(topic: any, item: any) {
     const subject = item.plan.asset ?? item.plan.vehicle;
-    const label =
-      item.plan.asset?.publicCode ?? item.plan.vehicle?.plate ?? 'EQUIPO';
+    const label = item.plan.asset
+      ? assetDisplayName(item.plan.asset)
+      : (item.plan.vehicle?.plate ?? 'Equipo');
     if (item.plan.asset?.sku.chargeType === 'DAY') {
       const cycleStart =
         item.completions[0]?.completedAt ?? item.baselineDate ?? item.createdAt;
