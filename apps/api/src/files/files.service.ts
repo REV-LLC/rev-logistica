@@ -151,14 +151,13 @@ export class FilesService {
     private readonly documentPdfSnapshots: DocumentPdfSnapshotService,
   ) {}
 
-  getCategories(entityType: string) {
+  async getCategories(entityType: string) {
     const normalized = this.normalizeEntityType(entityType);
-    return [...CATEGORIES_BY_ENTITY[normalized]]
-      .filter((value) => value !== HOUR_METER_EVIDENCE_CATEGORY)
-      .map((value) => ({
-        value,
-        label: this.formatCategoryLabel(value),
-      }));
+    return this.prisma.catalogOption.findMany({
+      where: { groupKey: `FILE_CATEGORIES_${normalized}`, active: true },
+      orderBy: { sortOrder: 'asc' },
+      select: { value: true, label: true },
+    });
   }
 
   async listProviderRemissions(providerWarehouseId: string) {

@@ -1,3 +1,4 @@
+import { CATALOG_GROUP_DEFINITIONS } from '../catalog/catalog-groups';
 import { ForbiddenException } from '@nestjs/common';
 import {
   DocumentStatus,
@@ -12,47 +13,47 @@ import sharp from 'sharp';
 
 describe('FilesService categories', () => {
   const service = new FilesService(
-    {} as PrismaService,
+    { catalogOption: { findMany: jest.fn(({ where }) => Promise.resolve((CATALOG_GROUP_DEFINITIONS.find(group => group.key === where.groupKey)?.values ?? []).map(value => ({ value, label: value.toLowerCase().split('_').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ') })))) } } as unknown as PrismaService,
     {} as DocumentCustomerEmailsService,
     {} as never,
   );
 
-  it('offers Planilla only as an employee document category', () => {
-    expect(service.getCategories('EMPLOYEE')).toContainEqual({ value: 'PLANILLA', label: 'Planilla' });
+  it('offers Planilla only as an employee document category', async () => {
+    expect(await service.getCategories('EMPLOYEE')).toContainEqual({ value: 'PLANILLA', label: 'Planilla' });
     for (const entity of ['DOCUMENT', 'ASSET', 'SKU', 'VEHICLE', 'CUSTOMER', 'WAREHOUSE']) {
-      expect(service.getCategories(entity)).not.toContainEqual(expect.objectContaining({ value: 'PLANILLA' }));
+      expect(await service.getCategories(entity)).not.toContainEqual(expect.objectContaining({ value: 'PLANILLA' }));
     }
   });
 
-  it('acepta la categoría de guías de movilidad para activos', () => {
-    expect(service.getCategories('ASSET')).toContainEqual({
+  it('acepta la categoría de guías de movilidad para activos', async () => {
+    expect(await service.getCategories('ASSET')).toContainEqual({
       value: 'GUIA_MOVILIDAD',
       label: 'Guia Movilidad',
     });
   });
 
-  it('acepta la tarjeta de propiedad como documento de activos', () => {
-    expect(service.getCategories('ASSET')).toContainEqual({
+  it('acepta la tarjeta de propiedad como documento de activos', async () => {
+    expect(await service.getCategories('ASSET')).toContainEqual({
       value: 'TARJETA_PROPIEDAD',
       label: 'Tarjeta Propiedad',
     });
   });
 
-  it('no ofrece evidencia de horómetro como documento general del activo', () => {
-    expect(service.getCategories('ASSET')).not.toContainEqual(
+  it('no ofrece evidencia de horómetro como documento general del activo', async () => {
+    expect(await service.getCategories('ASSET')).not.toContainEqual(
       expect.objectContaining({ value: 'EVIDENCIA_HOROMETRO' }),
     );
   });
 
-  it('acepta la categoría de guías para proveedores', () => {
-    expect(service.getCategories('WAREHOUSE')).toContainEqual({
+  it('acepta la categoría de guías para proveedores', async () => {
+    expect(await service.getCategories('WAREHOUSE')).toContainEqual({
       value: 'GUIA_MOVILIDAD_PROVEEDOR',
       label: 'Guia Movilidad Proveedor',
     });
   });
 
-  it('separa evidencia y comprobante de recepción del proveedor', () => {
-    expect(service.getCategories('DOCUMENT')).toEqual(
+  it('separa evidencia y comprobante de recepción del proveedor', async () => {
+    expect(await service.getCategories('DOCUMENT')).toEqual(
       expect.arrayContaining([
         {
           value: 'EVIDENCIA_ENTREGA_PROVEEDOR',
@@ -70,8 +71,8 @@ describe('FilesService categories', () => {
     );
   });
 
-  it('devuelve en español los errores de categorías inválidas', () => {
-    expect(() => service.getCategories('TIPO_DESCONOCIDO')).toThrow(
+  it('devuelve en español los errores de categorías inválidas', async () => {
+    await expect(service.getCategories('TIPO_DESCONOCIDO')).rejects.toThrow(
       'El tipo de entidad del archivo no es válido',
     );
   });
@@ -307,7 +308,7 @@ describe('FilesService document access', () => {
 });
 
 describe('SKU image access', () => {
-  const prisma = { sku: { findUnique: jest.fn() } };
+  const prisma = { catalogOption: { findMany: jest.fn(async () => [{ value: 'PHOTO', label: 'Photo' }]) }, sku: { findUnique: jest.fn() } };
   const service = new FilesService(prisma as never, {} as never, {} as never);
   it.each([Role.ADMIN, Role.OFFICE])(
     'allows %s to upload images for an existing reference',
@@ -321,7 +322,7 @@ describe('SKU image access', () => {
           'write',
         ),
       ).resolves.toBeUndefined();
-      expect(service.getCategories('SKU')).toContainEqual(
+      expect(await service.getCategories('SKU')).toContainEqual(
         expect.objectContaining({ value: 'PHOTO' }),
       );
     },

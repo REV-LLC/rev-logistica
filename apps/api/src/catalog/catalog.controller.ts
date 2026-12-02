@@ -11,8 +11,12 @@ import { UpdateCatalogOptionsDto } from './dto/update-catalog-options.dto';
 export class CatalogController {
   constructor(private readonly catalogService: CatalogService) {}
 
+  @Get('groups')
+  @Roles(Role.ADMIN)
+  listGroups() { return this.catalogService.listGroups(); }
+
   @Get('options')
-  @Roles(Role.ADMIN, Role.OFFICE)
+  @Roles(Role.ADMIN, Role.OFFICE, Role.DRIVER, Role.OPERATOR, Role.WAREHOUSE_TABLET)
   listOptions(@Query('groupKey') groupKey?: string) {
     return this.catalogService.listOptions(groupKey);
   }

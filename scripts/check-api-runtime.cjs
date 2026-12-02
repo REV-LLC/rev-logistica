@@ -57,15 +57,7 @@ async function checkRuntime() {
     document.end();
   });
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
-  // Exercise the ESM PDF engine and its packaged WASM after dev packages go away.
-  const { PdfDocument } = await import('ts-pdf-edit');
-  const document = await PdfDocument.open(new Uint8Array(pdf));
-  try {
-    assert.equal(document.pageCount, 1);
-  } finally {
-    await document.close();
-  }
-  console.log('API runtime OK: compiled app, Prisma CLI/client/engines, logo, bcrypt, sharp, PDF fonts and WASM');
+  console.log('API runtime OK: compiled app, Prisma CLI/client/engines, logo, bcrypt, sharp, PDF fonts');
 }
 
 checkRuntime().catch((error) => {

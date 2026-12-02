@@ -62,10 +62,19 @@ export class AssetsService {
       where.serialOrEngine = params.serial;
     }
 
-    if (params.search) {
+    const search = params.search?.trim();
+    if (search) {
+      const contains = { contains: search, mode: 'insensitive' as const };
       where.OR = [
-        { serialOrEngine: { contains: params.search, mode: 'insensitive' } },
-        { description: { contains: params.search, mode: 'insensitive' } },
+        { publicCode: contains },
+        { serialOrEngine: contains },
+        { registrationNumber: contains },
+        { description: contains },
+        { brand: contains },
+        { model: contains },
+        { sku: { name: contains } },
+        { sku: { assetFamily: { name: contains } } },
+        ...(/^\d+$/.test(search) && Number.isSafeInteger(Number(search)) && Number(search) <= 2147483647 ? [{ internalNumber: Number(search) }] : []),
       ];
     }
 
