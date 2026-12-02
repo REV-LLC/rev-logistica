@@ -66,6 +66,81 @@ describe('Customer rental extraction', () => {
     expect(call.instructions).toContain('PERSONA');
     expect(call.instructions).toContain('EMPRESA');
   });
+  it('does not interpret a detached yes as permission to replace the requested equipment or quantity', async () => {
+    process.env.WHATSAPP_OPENAI_API_KEY = 'whatsapp-test';
+    const draft = {
+      ...emptyCustomerDraft(),
+      items: [{ equipment: 'planta de 10 a 15 kVA', quantity: null }],
+    };
+    parse.mockResolvedValue({
+      output_parsed: {
+        ...draft,
+        items: [{ equipment: 'planta de 8 kVA', quantity: 1 }],
+        conversation: {
+          intent: 'CONTINUE',
+          topic: null,
+          transportConfirmed: false,
+          deferredFields: [],
+          officeAnswer: null,
+        },
+      },
+    });
+    const ai = new WhatsappCustomerAiService();
+    const result = await ai.extract('Si', draft, new Date(), [
+      {
+        id: 'ack',
+        role: 'BOT',
+        text: 'Anotado, dejamos la cantidad por confirmar.',
+        at: new Date().toISOString(),
+      },
+    ]);
+    expect(result.items).toEqual(draft.items);
+    const accepted = await ai.extract('Si', draft, new Date(), [
+      {
+        id: 'choice',
+        role: 'BOT',
+        text: 'Oficina ofrece 8 kVA. ¿Esa opción te sirve o prefieres otra?',
+        at: new Date().toISOString(),
+      },
+    ]);
+    expect(accepted.items[0].equipment).toContain('8 kVA');
+  });
+  it('does not replay an older location question when the customer is providing new dates', async () => {
+    process.env.WHATSAPP_OPENAI_API_KEY = 'whatsapp-test';
+    const draft = {
+      ...emptyCustomerDraft(),
+      items: [{ equipment: 'planta', quantity: null }],
+    };
+    parse.mockResolvedValue({
+      output_parsed: {
+        ...draft,
+        start: 'jueves',
+        duration: 'hasta el lunes',
+        conversation: {
+          intent: 'QUESTION',
+          topic: 'LOCATION',
+          transportConfirmed: false,
+          deferredFields: [],
+          officeAnswer: null,
+        },
+      },
+    });
+    const ai = new WhatsappCustomerAiService();
+    const result = await ai.extract(
+      'Para el jueves hasta el lunes',
+      draft,
+      new Date(),
+      [],
+    );
+    expect(result.conversation?.intent).toBe('CONTINUE');
+    const realQuestion = await ai.extract(
+      '¿Dónde están? La necesito para el jueves hasta el lunes',
+      draft,
+      new Date(),
+      [],
+    );
+    expect(realQuestion.conversation?.intent).toBe('QUESTION');
+  });
   it('rejects incomplete or excessive quantities instead of declaring a ready order', () => {
     const d = {
       ...emptyCustomerDraft(),
@@ -214,5 +289,146 @@ describe('Contextual customer replies', () => {
       'Oficina indicó: «Manejamos planta a gasolina hasta 8 kVA.».',
     );
     expect(result.awaitingConfirmation).toBe(false);
+  });
+});
+
+describe('Persistent protection against question loops', () => {
+  const order = {
+    ...emptyCustomerDraft(),
+    contactName: 'Cliente QA',
+    customer: 'Empresa QA',
+    items: [{ equipment: 'planta de 10 a 15 kVA', quantity: null }],
+    duration: '4 días',
+  };
+  const decision = (
+    intent: 'CONTINUE' | 'DEFER' | 'QUESTION' | 'CLARIFY',
+    extra = {},
+  ) => ({
+    intent,
+    topic: null,
+    transportConfirmed: false,
+    deferredFields: [],
+    officeAnswer: null,
+    ...extra,
+  });
+  it('asks quantity only once even when the model repeatedly chooses CONTINUE and the history window is empty', () => {
+    const first = customerTurnReply(
+      { ...order, conversation: decision('CONTINUE') },
+      [],
+      order,
+    );
+    expect(first.reply).toContain('¿Cuántas unidades');
+    let previous = first.draft;
+    const replies: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      // Model output intentionally omits server memory, as the live schema does.
+      const { intakeMemory: _memory, ...modelData } = previous;
+      const result = customerTurnReply(
+        { ...modelData, conversation: decision('CONTINUE') },
+        [],
+        previous,
+      );
+      replies.push(result.reply);
+      expect(result.draft.items[0].quantity).toBeNull();
+      previous = result.draft;
+    }
+    expect(replies.some((reply) => reply.includes('¿Cuántas unidades'))).toBe(
+      false,
+    );
+    const questions = replies.filter(
+      (reply) => reply.includes('¿') && !reply.startsWith('Solicitud'),
+    );
+    expect(new Set(questions).size).toBe(questions.length);
+    expect(customerSummary(previous)).toContain('Cantidad por confirmar');
+    expect(customerSummary(previous)).not.toContain('null');
+  });
+  it('defers quantity, acknowledges duration, answers a location question and accepts an explicit quantity later', () => {
+    const first = customerTurnReply(
+      { ...order, conversation: decision('CONTINUE') },
+      [],
+      order,
+    );
+    const deferred = customerTurnReply(
+      { ...order, conversation: decision('DEFER') },
+      [],
+      first.draft,
+    );
+    expect(deferred.draft.intakeMemory?.deferred).toContain('quantity');
+    expect(deferred.draft.items[0].quantity).toBeNull();
+    const later = customerTurnReply(
+      { ...order, duration: '4 días', conversation: decision('CONTINUE') },
+      [],
+      deferred.draft,
+    );
+    expect(later.reply).toContain('Duración: 4 días');
+    expect(later.reply).not.toContain('¿');
+    const location = customerTurnReply(
+      {
+        ...later.draft,
+        conversation: decision('QUESTION', { topic: 'LOCATION' }),
+      },
+      [],
+      later.draft,
+    );
+    expect(location.reply).toContain('dirección');
+    expect(location.reply).not.toContain('¿Cuántas');
+    const confirmed = customerTurnReply(
+      {
+        ...location.draft,
+        items: [{ equipment: 'planta de 10 a 15 kVA', quantity: 2 }],
+        conversation: decision('CONTINUE'),
+      },
+      [],
+      location.draft,
+    );
+    expect(confirmed.draft.intakeMemory?.deferred).not.toContain('quantity');
+    expect(confirmed.draft.items[0].quantity).toBe(2);
+    expect(confirmed.reply).not.toContain('¿Cuántas');
+  });
+  it('restores asked questions for legacy drafts and resets memory for a new order', () => {
+    const { intakeMemory: _memory, ...legacy } = order;
+    const history: CustomerHistoryEntry[] = [
+      {
+        id: 'old-question',
+        role: 'BOT',
+        text: '¿Cuántas unidades de planta necesitas?',
+        at: new Date().toISOString(),
+      },
+    ];
+    const result = customerTurnReply(
+      { ...legacy, conversation: decision('CONTINUE') },
+      history,
+      legacy,
+    );
+    expect(result.reply).not.toContain('¿Cuántas');
+    const fresh = customerTurnReply(
+      { ...order, conversation: decision('CONTINUE') },
+      history,
+      emptyCustomerDraft(),
+    );
+    expect(fresh.reply).toContain('¿Cuántas');
+  });
+  it('does not repeat the same office clarification on every turn', () => {
+    const history: CustomerHistoryEntry[] = [
+      {
+        id: 'office-qa',
+        role: 'OFFICE',
+        text: 'Manejamos hasta 8 kVA',
+        at: new Date().toISOString(),
+      },
+    ];
+    const turn = {
+      ...order,
+      conversation: decision('CLARIFY', {
+        officeAnswer: {
+          messageId: 'office-qa',
+          quote: 'Manejamos hasta 8 kVA',
+        },
+      }),
+    };
+    const first = customerTurnReply(turn, history, order);
+    expect(first.reply).toContain('¿Esa opción');
+    const second = customerTurnReply(turn, history, first.draft);
+    expect(second.reply).not.toContain('¿Esa opción');
   });
 });
