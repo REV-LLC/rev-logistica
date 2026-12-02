@@ -79,7 +79,23 @@ export class WhatsappWebhookService {
       const notificationResult = documentResult.count
         ? { count: 0 }
         : await this.prisma.notificationDelivery.updateMany({
-            where: { providerMessageId: status.id },
+            where: {
+              providerMessageId: status.id,
+              ...(['sent', 'failed'].includes(
+                status.status?.toLowerCase() ?? '',
+              )
+                ? {
+                    status: {
+                      notIn: [
+                        NotificationDeliveryStatus.DELIVERED,
+                        NotificationDeliveryStatus.READ,
+                      ],
+                    },
+                  }
+                : status.status?.toLowerCase() === 'delivered'
+                  ? { status: { notIn: [NotificationDeliveryStatus.READ] } }
+                  : {}),
+            },
             data,
           });
 

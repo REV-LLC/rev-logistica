@@ -177,12 +177,12 @@ export class NotificationTransportService {
     components.push({
       type: 'body',
       parameters: [
-        { type: 'text', text: message.recipientName || 'usuario' },
+        { type: 'text', text: this.templateText(message.recipientName || 'usuario') },
         {
           type: 'text',
           text: useDocumentTemplate
             ? this.documentDescription(message.title)
-            : `${message.title}. ${message.body}`,
+            : this.templateText(`${message.title}. ${message.body}`),
         },
       ],
     });
@@ -296,6 +296,10 @@ export class NotificationTransportService {
     } catch {
       return link.replace(/^\/+/, '');
     }
+  }
+
+  private templateText(value: string) {
+    return value.replace(/\s+/g, ' ').trim();
   }
 
   private documentDescription(title: string) {

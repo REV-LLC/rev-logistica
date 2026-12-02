@@ -12,6 +12,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { assetDisplayName } from '../accessories/asset-display';
+import { maintenanceGroupMessage } from './maintenance-notification-group';
 import { SettingsService } from '../settings/settings.service';
 import { hourMeterReminderOccurrence } from './hour-meter-reminder';
 import {
@@ -739,18 +740,58 @@ export class NotificationsService {
     let sent = 0;
     let skipped = 0;
     let failed = 0;
+    const maintenance = new Map<string, { reminders: any[]; recipient: any }>();
+    const count = (result: string) => {
+      if (result === 'sent') sent++;
+      else if (result === 'failed') failed++;
+      else skipped++;
+    };
     for (const reminder of reminders) {
       for (const recipient of reminder.recipients) {
-        const channels: NotificationChannel[] = [];
-        if (recipient.whatsappEnabled && recipient.phone)
-          channels.push(NotificationChannel.WHATSAPP);
-        for (const channel of channels) {
-          const result = await this.dispatchOne(reminder, recipient, channel);
-          if (result === 'sent') sent += 1;
-          else if (result === 'failed') failed += 1;
-          else skipped += 1;
-        }
+        if (!recipient.whatsappEnabled || !recipient.phone) continue;
+        if (
+          reminder.entityType === NOTIFICATION_ENTITY.MAINTENANCE_ITEM &&
+          reminder.entity?.id
+        ) {
+          const key = JSON.stringify([
+            recipient.userId,
+            recipient.phone,
+            reminder.entity.type,
+            reminder.entity.id,
+          ]);
+          const group = maintenance.get(key) ?? { reminders: [], recipient };
+          if (
+            !group.reminders.some(
+              (item) =>
+                item.topicId === reminder.topicId &&
+                item.occurrenceKey === reminder.occurrenceKey,
+            )
+          )
+            group.reminders.push(reminder);
+          maintenance.set(key, group);
+        } else
+          count(
+            await this.dispatchOne(
+              reminder,
+              recipient,
+              NotificationChannel.WHATSAPP,
+            ),
+          );
       }
+    }
+    for (const group of maintenance.values()) {
+      count(
+        group.reminders.length === 1
+          ? await this.dispatchOne(
+              group.reminders[0],
+              group.recipient,
+              NotificationChannel.WHATSAPP,
+            )
+          : await this.dispatchMaintenanceGroup(
+              group.reminders,
+              group.recipient,
+            ),
+      );
     }
     return { reminders: reminders.length, sent, skipped, failed };
   }
@@ -939,6 +980,142 @@ export class NotificationsService {
     };
   }
 
+  private async dispatchMaintenanceGroup(reminders: any[], recipient: any) {
+    const claimed = await this.prisma.$transaction(
+      async (tx) => {
+        const key =
+          'maintenance-whatsapp:' +
+          JSON.stringify([
+            recipient.userId,
+            reminders[0].entity.type,
+            reminders[0].entity.id,
+          ]);
+        const lock = await tx.$queryRaw<
+          { locked: boolean }[]
+        >`SELECT pg_try_advisory_xact_lock(hashtextextended(${key},0)) AS locked`;
+        if (!lock[0]?.locked) return [];
+        const rows: { reminder: any; delivery: any }[] = [];
+        for (const reminder of [...reminders].sort((a, b) =>
+          a.topicId.localeCompare(b.topicId),
+        )) {
+          const identity = {
+            topicId: reminder.topicId,
+            userId: recipient.userId,
+            occurrenceKey: reminder.occurrenceKey,
+            channel: NotificationChannel.WHATSAPP,
+          };
+          const delivery = await tx.notificationDelivery.upsert({
+            where: { topicId_userId_occurrenceKey_channel: identity },
+            create: identity,
+            update: {},
+          });
+          rows.push({ reminder, delivery });
+        }
+        const sending = rows.filter(
+          ({ delivery }) =>
+            delivery.status === NotificationDeliveryStatus.SENDING,
+        );
+        if (sending.length) {
+          const stale = sending.filter(
+            ({ delivery }) =>
+              delivery.updatedAt < new Date(Date.now() - 600000),
+          );
+          if (stale.length)
+            await tx.notificationDelivery.updateMany({
+              where: {
+                id: { in: stale.map(({ delivery }) => delivery.id) },
+                status: NotificationDeliveryStatus.SENDING,
+              },
+              data: {
+                status: NotificationDeliveryStatus.FAILED,
+                error:
+                  'GROUP_UNCERTAIN: No se pudo confirmar el envío agrupado; requiere revisión antes de reenviar.',
+              },
+            });
+          return [];
+        }
+        const eligible = rows.filter(
+          ({ delivery }) =>
+            [
+              NotificationDeliveryStatus.PENDING,
+              NotificationDeliveryStatus.FAILED,
+            ].includes(delivery.status) &&
+            !delivery.error?.startsWith('GROUP_UNCERTAIN:'),
+        );
+        if (!eligible.length) return [];
+        const result = await tx.notificationDelivery.updateMany({
+          where: {
+            id: { in: eligible.map(({ delivery }) => delivery.id) },
+            status: {
+              in: [
+                NotificationDeliveryStatus.PENDING,
+                NotificationDeliveryStatus.FAILED,
+              ],
+            },
+          },
+          data: {
+            status: NotificationDeliveryStatus.SENDING,
+            error: 'GROUP_SENDING',
+          },
+        });
+        if (result.count !== eligible.length)
+          throw new Error('Maintenance delivery claim changed');
+        return eligible;
+      },
+      { timeout: 10000 },
+    );
+    if (!claimed.length) return 'skipped';
+    const where = {
+      id: { in: claimed.map(({ delivery }) => delivery.id) },
+      status: NotificationDeliveryStatus.SENDING,
+    };
+    try {
+      const message = maintenanceGroupMessage(
+        claimed.map(({ reminder }) => reminder),
+        recipient.name,
+        this.appLink('/inventory/maintenance'),
+      );
+      const response = await this.transport.sendWhatsapp(
+        recipient.phone,
+        message,
+      );
+      const providerMessageId =
+        'providerMessageId' in response
+          ? response.providerMessageId
+          : undefined;
+      await this.prisma.notificationDelivery.updateMany({
+        where,
+        data: response.sent
+          ? {
+              status: providerMessageId
+                ? NotificationDeliveryStatus.ACCEPTED
+                : NotificationDeliveryStatus.SENT,
+              providerMessageId: providerMessageId ?? null,
+              sentAt: new Date(),
+              error: null,
+            }
+          : {
+              status: NotificationDeliveryStatus.FAILED,
+              error: response.reason,
+            },
+      });
+      return response.sent ? 'sent' : 'failed';
+    } catch (error) {
+      const detail = this.errorMessage(error);
+      const certain = /^Meta WhatsApp API returned 4\d\d$/.test(detail);
+      await this.prisma.notificationDelivery.updateMany({
+        where,
+        data: {
+          status: NotificationDeliveryStatus.FAILED,
+          error: certain
+            ? detail
+            : 'GROUP_UNCERTAIN: No se pudo confirmar el envío agrupado; requiere revisión antes de reenviar.',
+        },
+      });
+      return 'failed';
+    }
+  }
+
   private async dispatchOne(
     reminder: any,
     recipient: any,
@@ -954,6 +1131,27 @@ export class NotificationsService {
       where: { topicId_userId_occurrenceKey_channel: key },
     });
     if (existing?.status === NotificationDeliveryStatus.SENT) return 'skipped';
+    if (existing?.error?.startsWith('GROUP_UNCERTAIN:')) return 'skipped';
+    if (
+      existing?.status === NotificationDeliveryStatus.SENDING &&
+      existing.error === 'GROUP_SENDING' &&
+      existing.updatedAt < new Date(Date.now() - 600000)
+    ) {
+      await this.prisma.notificationDelivery.updateMany({
+        where: {
+          id: existing.id,
+          status: NotificationDeliveryStatus.SENDING,
+          error: 'GROUP_SENDING',
+        },
+        data: {
+          status: NotificationDeliveryStatus.FAILED,
+          error:
+            'GROUP_UNCERTAIN: No se pudo confirmar el envío agrupado; requiere revisión antes de reenviar.',
+        },
+      });
+      return 'skipped';
+    }
+
     if (
       existing?.status === NotificationDeliveryStatus.SENDING &&
       existing.updatedAt < new Date(Date.now() - 600000)

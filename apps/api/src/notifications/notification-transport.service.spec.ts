@@ -65,6 +65,15 @@ describe('NotificationTransportService', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('keeps every grouped change in a template-safe parameter without line breaks or tabs',async()=>{
+    process.env.WHATSAPP_ACCESS_TOKEN='meta-token';process.env.WHATSAPP_PHONE_NUMBER_ID='123';process.env.WHATSAPP_TEMPLATE_NAME='rev_logistica_notification';process.env.WHATSAPP_API_VERSION='v25.0';process.env.PUBLIC_WEB_URL='https://example.test';
+    const request=jest.spyOn(global,'fetch').mockResolvedValue(new Response(JSON.stringify({messages:[{id:'wamid.group'}]}),{status:200}));
+    await new NotificationTransportService({} as any).sendWhatsapp('+573000000001',{title:'Mantenimiento de Mini #2',body:'• Aceite\n• Filtro\r\n• Correa\t• Engrase',recipientName:'Office\nQA'});
+    const payload=JSON.parse(request.mock.calls[0][1]!.body as string);const parameters=payload.template.components.find((c:any)=>c.type==='body').parameters;
+    expect(parameters[1].text).toContain('Aceite');expect(parameters[1].text).toContain('Filtro');expect(parameters[1].text).toContain('Correa');expect(parameters[1].text).toContain('Engrase');
+    for(const parameter of parameters)expect(parameter.text).not.toMatch(/[\r\n\t]| {5}/);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
   it('sends an approved utility template through Meta Cloud API', async () => {
     process.env.WHATSAPP_ACCESS_TOKEN = 'meta-token';
     process.env.WHATSAPP_PHONE_NUMBER_ID = '123456789';
