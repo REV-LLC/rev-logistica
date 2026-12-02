@@ -105,6 +105,42 @@ describe('Customer rental extraction', () => {
     ]);
     expect(accepted.items[0].equipment).toContain('8 kVA');
   });
+  it('does not replay an older location question when the customer is providing new dates', async () => {
+    process.env.WHATSAPP_OPENAI_API_KEY = 'whatsapp-test';
+    const draft = {
+      ...emptyCustomerDraft(),
+      items: [{ equipment: 'planta', quantity: null }],
+    };
+    parse.mockResolvedValue({
+      output_parsed: {
+        ...draft,
+        start: 'jueves',
+        duration: 'hasta el lunes',
+        conversation: {
+          intent: 'QUESTION',
+          topic: 'LOCATION',
+          transportConfirmed: false,
+          deferredFields: [],
+          officeAnswer: null,
+        },
+      },
+    });
+    const ai = new WhatsappCustomerAiService();
+    const result = await ai.extract(
+      'Para el jueves hasta el lunes',
+      draft,
+      new Date(),
+      [],
+    );
+    expect(result.conversation?.intent).toBe('CONTINUE');
+    const realQuestion = await ai.extract(
+      '¿Dónde están? La necesito para el jueves hasta el lunes',
+      draft,
+      new Date(),
+      [],
+    );
+    expect(realQuestion.conversation?.intent).toBe('QUESTION');
+  });
   it('rejects incomplete or excessive quantities instead of declaring a ready order', () => {
     const d = {
       ...emptyCustomerDraft(),
