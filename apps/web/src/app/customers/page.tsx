@@ -1,5 +1,7 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -622,16 +624,13 @@ export default function CustomersPage() {
               leftSection={<IconSearch size={16} />}
               style={{ flex: '1 1 300px', minWidth: 0 }}
             />
-            <Select
+            <CatalogSelect
               aria-label="Filtrar clientes por estado"
               placeholder="Todos los estados"
               clearable
               value={statusFilter}
               onChange={setStatusFilter}
-              data={[
-                { value: 'active', label: 'Activos' },
-                { value: 'inactive', label: 'Inactivos' },
-              ]}
+              catalogGroup="CUSTOMER_STATUS_FILTERS"
               w={{ base: '100%', sm: 170 }}
               style={{ flexShrink: 0 }}
             />

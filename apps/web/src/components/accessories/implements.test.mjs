@@ -51,8 +51,9 @@ test('new implement creation uses native asset and bulk inventory, never the old
   assert.match(source, /\/inventory\/serialized-assets/);
   assert.match(source, /\/inventory\/bulk-adjustments/);
   assert.match(source, /isImplement: true, isConsumable: consumable/);
-  assert.match(source, /Por cantidad · Se devuelve/);
-  assert.match(source, /Por cantidad · Se consume/);
+  assert.match(source, /catalogGroup="IMPLEMENT_CONTROL_TYPES"/);
+  const migration = readFileSync(new URL('../../../../api/prisma/migrations/20261202160000_application_select_catalog/migration.sql', import.meta.url), 'utf8');
+  assert.match(migration, /'IMPLEMENT_CONTROL_TYPES', 'CONSUMABLE', 'Por cantidad · Se consume'/);
   assert.doesNotMatch(source, /api.*\/accessories/);
 });
 

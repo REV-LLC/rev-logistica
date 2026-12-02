@@ -15,7 +15,7 @@ const routeTitles: Array<{ prefix: string; title: string; subtitle: string }> =
     { prefix: "/inventory/maintenance", title: "Mantenimientos", subtitle: "Historial y próximos cambios" },
     { prefix: "/inventory/hour-meter", title: "Horómetros", subtitle: "Lecturas de equipos" },
     { prefix: "/attendance", title: "Mi asistencia", subtitle: "Entrada y salida de obra" },
-    { prefix: "/employees/attendance", title: "Asistencia y rostros", subtitle: "Marcaciones y referencias" },
+    { prefix: "/employees/attendance", title: "Asistencia", subtitle: "Marcaciones y referencias" },
     { prefix: "/employees/whatsapp-reports", title: "Reportes WhatsApp", subtitle: "Reportes y asistencia" },
     { prefix: "/employees/activities", title: "Bitácora de empleados", subtitle: "Actividades del equipo" },
     { prefix: "/employees/payroll", title: "Nómina", subtitle: "Salarios y comprobantes" },
@@ -100,11 +100,6 @@ const routeTitles: Array<{ prefix: string; title: string; subtitle: string }> =
       subtitle: "Devoluciones a bodega aliada",
     },
     {
-      prefix: "/inventory/scaffold-modulations",
-      title: "Modulaciones",
-      subtitle: "Andamio certificado",
-    },
-    {
       prefix: "/inventory/bulk-adjustments",
       title: "Agregar inventario",
       subtitle: "Ingreso masivo",
@@ -154,9 +149,7 @@ function getHeaderCopy(
     pathname?.startsWith("/inventory/warehouse") &&
     inventoryScope === "own"
   ) {
-    return inventoryView === "bulk"
-      ? { title: "Materiales", subtitle: "Bodega propia" }
-      : { title: "Equipos", subtitle: "Bodega propia" };
+    return { title: "Inventario", subtitle: inventoryView === "serial" ? "Equipos seriales" : "Materiales y consumibles" };
   }
 
   return (

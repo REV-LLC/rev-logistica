@@ -51,3 +51,22 @@ export function searchNavigation(entries: NavigationSearchEntry[], query: string
     .sort((a, b) => a.rank - b.rank)
     .map(result => result.entry);
 }
+
+export type AssetSearchResult = {
+  id: string;
+  publicCode?: string | null;
+  internalNumber?: number;
+  serialOrEngine?: string | null;
+  description?: string | null;
+  brand?: string | null;
+  model?: string | null;
+  sku?: { name?: string | null } | null;
+};
+export function buildAssetSearchEntries(assets: AssetSearchResult[]): NavigationSearchEntry[] {
+  return assets.map(asset => {
+    const identity = asset.publicCode || (asset.internalNumber != null ? `#${asset.internalNumber}` : 'Equipo');
+    const name = asset.description || asset.sku?.name || asset.serialOrEngine || 'Equipo';
+    const detail = [asset.serialOrEngine, asset.brand, asset.model].filter(Boolean).join(' · ');
+    return { href: `/inventory/serialized-assets/${encodeURIComponent(asset.id)}`, label: `${identity} · ${name}`, group: detail ? `Equipos · ${detail}` : 'Equipos', keywords: normalize([identity, name, detail].join(' ')) };
+  });
+}

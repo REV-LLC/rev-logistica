@@ -1,5 +1,7 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import EmployeeCertificateReviews from './EmployeeCertificateReviews';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Alert, Badge, Button, Checkbox, Group, Paper, Select, Stack, Tabs, Text, TextInput, Title } from '@mantine/core';
@@ -79,7 +81,7 @@ export default function EmployeeAffiliationsWorkspace() {
         <Tabs.Panel value="catalog"><Stack gap="xl">
           <form onSubmit={event => void saveProvider(event)}><Stack gap="md">
             <Title order={3}>{editing ? 'Editar entidad' : 'Crear entidad'}</Title>
-            <Select label="Tipo de entidad" data={['EPS','ARL']} value={kind} onChange={setKind} disabled={busy || Boolean(editing)} allowDeselect={false} />
+            <CatalogSelect label="Tipo de entidad" catalogGroup="AFFILIATION_TYPES" value={kind} onChange={setKind} disabled={busy || Boolean(editing)} allowDeselect={false} />
             <TextInput label="Nombre de la entidad" placeholder="Nombre de la EPS o ARL" value={name} onChange={event => setName(event.currentTarget.value)} maxLength={160} required disabled={busy} />
             {editing ? <Checkbox label="Entidad activa" checked={active} onChange={event => setActive(event.currentTarget.checked)} disabled={busy} description="Las entidades inactivas conservan sus empleados actuales y dejan de aparecer en nuevas asignaciones." /> : null}
             <Group><Button type="submit" loading={busy} disabled={!name.trim()}>{editing ? 'Guardar entidad' : 'Crear entidad'}</Button>{editing ? <Button variant="subtle" disabled={busy} onClick={resetProvider}>Cancelar edición</Button> : null}</Group>

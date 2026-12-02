@@ -1,5 +1,7 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import { useEffect, useMemo, useState } from 'react';
 import Link from '@/components/PageTransitionLink';
 import { Alert, Badge, Button, Checkbox, Container, Group, Loader, Paper, Select, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
@@ -69,7 +71,7 @@ export default function EmployeePayrollPanel({ employeeId, embedded = false }: {
     <section className={!embedded ? `${directoryStyles.surface} ${styles.surface}` : undefined} aria-label={!embedded ? 'Nómina de empleados' : undefined}><Stack gap="lg">
     <Paper withBorder={embedded} radius="md" p={embedded ? 'md' : 0} className={!embedded ? styles.period : undefined}><DataTableToolbar title="Período de liquidación" description={canEditPayroll ? '15 días de nómina por quincena completa; puedes ajustar los días al emitir.' : 'Consulta de nómina. Solo Admin puede modificar salarios o emitir comprobantes.'}>
       <TextInput type="month" label="Mes" value={month} onChange={e => { setMonth(e.currentTarget.value); closeForPeriod(); }} style={{ flex: '1 1 150px' }} />
-      <Select label="Quincena" value={half} onChange={value => { setHalf(value === 'SECOND' ? 'SECOND' : 'FIRST'); closeForPeriod(); }} allowDeselect={false} data={[{ value: 'FIRST', label: 'Del 1 al 15' }, { value: 'SECOND', label: 'Del 16 a fin de mes' }]} style={{ flex: '1 1 190px' }} />
+      <CatalogSelect label="Quincena" value={half} onChange={value => { setHalf(value === 'SECOND' ? 'SECOND' : 'FIRST'); closeForPeriod(); }} allowDeselect={false} catalogGroup="PAYROLL_HALVES" style={{ flex: '1 1 190px' }} />
     </DataTableToolbar>{period ? <Text size="xs" c="dimmed">{period.from} al {period.to}</Text> : <Text c="red" size="sm">Selecciona un mes válido.</Text>}</Paper>
     {!embedded ? <Alert color="blue" className={styles.explanation} title="Salario y comprobante son distintos">El total mensual es base + auxilio. Sin comprobante, la tabla estima 15 días; imprimir permite ajustar días y observaciones. Una vez emitido, muestra la liquidación congelada. Los salarios provisionales deben confirmarse. Emitir no registra un pago.</Alert> : null}
     {error ? <Alert color="red" title="No se pudo cargar la nómina"><Stack gap="sm"><Text size="sm">{error}</Text><Button variant="light" onClick={() => setAttempt(value => value + 1)}>Reintentar</Button></Stack></Alert> : null}

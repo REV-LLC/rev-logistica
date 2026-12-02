@@ -1,3 +1,4 @@
+import { CatalogSelect } from "@/components/catalog/CatalogSelect";
 import { useState } from "react";
 import { Alert, Button, NumberInput, Select, Stack, Text } from "@mantine/core";
 import type { AnnexInput, Rental } from "./types";
@@ -49,14 +50,9 @@ export default function WorksiteRateEditor({ input, rental, finalPrice, worksite
         style: "currency", currency: "COP", maximumFractionDigits: 2,
       }).format(Number(finalPrice))}.
     </Text>}
-    <Select label="Tarifa para los próximos cortes" allowDeselect={false} value={choice}
+    <CatalogSelect label="Tarifa para los próximos cortes" allowDeselect={false} value={choice}
       onChange={value => { if (value) setChoice(value as Choice); setError(""); }}
-      data={[
-        { value: "inherit", label: automatic ? "Recordar el último precio editado en la tabla" : "Mantener la regla anterior" },
-        ...(automatic ? [{ value: "only", label: "Solo este corte · conservar la tarifa anterior" }] : []),
-        { value: "set", label: "Fijar precio para esta obra" },
-        { value: "clear", label: "Volver a la tarifa habitual del cliente o catálogo" },
-      ]} />
+      catalogGroup={automatic ? 'ANNEX_AUTOMATIC_RATE_RULES' : 'ANNEX_RATE_RULES'} />
     {choice === "set" && <NumberInput label={basis === "AREA_M2" ? "Precio por m² y día (COP)" : "Precio por unidad y día (COP)"}
       value={price} onChange={setPrice} min={0} max={9999999999.99} allowNegative={false}
       thousandSeparator="." decimalSeparator="," decimalScale={2} />}

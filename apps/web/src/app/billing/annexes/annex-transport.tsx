@@ -1,4 +1,6 @@
 "use client";
+
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import { useState } from "react";
 import {
   Button,
@@ -120,12 +122,9 @@ export default function AnnexTransport({
             {editing && (
               <Table.Tr>
                 <Table.Td>
-                  <Select
+                  <CatalogSelect
                     aria-label="Trayecto del transporte"
-                    data={[
-                      { value: "outbound", label: "Ida" },
-                      { value: "return", label: "Regreso" },
-                    ]}
+                    catalogGroup="TRANSPORT_DIRECTIONS"
                     value={direction}
                     allowDeselect={false}
                     disabled={busy}

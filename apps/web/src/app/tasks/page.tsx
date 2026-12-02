@@ -1,5 +1,7 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -99,26 +101,9 @@ type TaskEditDraft = {
   assignee: AssigneeOptionValue | null;
 };
 
-const statusOptions = [
-  { value: 'OPEN', label: 'Abierta' },
-  { value: 'DOING', label: 'En curso' },
-];
 
-const priorityOptions = [
-  { value: 'LOW', label: 'Baja' },
-  { value: 'MEDIUM', label: 'Media' },
-  { value: 'HIGH', label: 'Alta' },
-];
 
-const reminderUnitOptions = [
-  { value: 'MINUTES', label: 'Minutos' },
-  { value: 'HOURS', label: 'Horas' },
-  { value: 'DAYS', label: 'Días' },
-  { value: 'WEEKS', label: 'Semanas' },
-  { value: 'MONTHS', label: 'Meses' },
-];
 
-const statusFilterOptions = [{ value: 'ALL', label: 'Todas' }, ...statusOptions];
 
 function isActiveTask(task: Task) {
   return task.status !== 'DONE' && task.status !== 'DELETED';
@@ -603,7 +588,7 @@ export default function TasksPage() {
             minRows={2}
           />
           <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
-            <Select
+            <CatalogSelect
               label="Estado"
               description="Abierta: por iniciar. En curso: ya se está trabajando."
               value={editDraft.status}
@@ -611,10 +596,10 @@ export default function TasksPage() {
                 ...current,
                 status: (value as ActiveTaskStatus) || 'OPEN',
               } : current)}
-              data={statusOptions}
+              catalogGroup="TASK_STATES"
               allowDeselect={false}
             />
-            <Select
+            <CatalogSelect
               label="Prioridad"
               description="Indica qué tan urgente es atenderla."
               value={editDraft.priority}
@@ -622,7 +607,7 @@ export default function TasksPage() {
                 ...current,
                 priority: (value as TaskPriority) || 'MEDIUM',
               } : current)}
-              data={priorityOptions}
+              catalogGroup="TASK_PRIORITIES"
               allowDeselect={false}
             />
             <TextInput
@@ -666,14 +651,14 @@ export default function TasksPage() {
                   min={1}
                   allowDecimal={false}
                 />
-                <Select
+                <CatalogSelect
                   aria-label="Unidad de frecuencia del recordatorio"
                   value={editDraft.reminderIntervalUnit}
                   onChange={(value) => setEditDraft((current) => current ? {
                     ...current,
                     reminderIntervalUnit: (value as TaskReminderUnit) || 'DAYS',
                   } : current)}
-                  data={reminderUnitOptions}
+                  catalogGroup="TASK_TIME_UNITS"
                   allowDeselect={false}
                   disabled={editDraft.reminderIntervalValue === ''}
                 />
@@ -753,11 +738,10 @@ export default function TasksPage() {
                 onChange={(event) => setSearch(event.currentTarget.value)}
                 leftSection={<IconSearch size={16} />}
               />
-              <Select
-                aria-label="Filtrar por estado"
+              <CatalogSelect aria-label="Filtrar por estado"
                 value={statusFilter}
                 onChange={(value) => setStatusFilter((value as 'ALL' | ActiveTaskStatus) ?? 'ALL')}
-                data={statusFilterOptions}
+                catalogGroup="TASK_STATUS_FILTERS"
                 allowDeselect={false}
               />
             </SimpleGrid>
@@ -849,7 +833,7 @@ export default function TasksPage() {
               <TextInput label="Título" value={title} onChange={(event) => setTitle(event.currentTarget.value)} required />
               <Textarea label="Descripción" value={description} onChange={(event) => setDescription(event.currentTarget.value)} minRows={3} />
               <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-                <Select label="Prioridad" value={priority} onChange={(value) => setPriority((value as TaskPriority) || 'MEDIUM')} data={priorityOptions} />
+                <CatalogSelect label="Prioridad" value={priority} onChange={(value) => setPriority((value as TaskPriority) || 'MEDIUM')} catalogGroup="TASK_PRIORITIES" />
                 <TextInput label="Vence" type="date" value={dueDate} onChange={(event) => setDueDate(event.currentTarget.value)} />
               </SimpleGrid>
               <div>
@@ -869,13 +853,13 @@ export default function TasksPage() {
                   allowDecimal={false}
                   required
                 />
-                <Select
+                <CatalogSelect
                   label="Unidad"
                   value={reminderIntervalUnit}
                   onChange={(value) =>
                     setReminderIntervalUnit((value as TaskReminderUnit) || 'DAYS')
                   }
-                  data={reminderUnitOptions}
+                  catalogGroup="TASK_TIME_UNITS"
                   allowDeselect={false}
                 />
               </SimpleGrid>

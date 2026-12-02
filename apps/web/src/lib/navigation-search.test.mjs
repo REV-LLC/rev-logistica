@@ -55,7 +55,7 @@ test('REV navigation omits personal attendance while retaining Admin and Office 
   const nav = readFileSync(new URL('../components/Nav.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(nav, /href:\s*["']\/attendance["']/);
   assert.doesNotMatch(nav, /label:\s*["']Mi asistencia["']/);
-  assert.match(nav, /href: "\/employees\/attendance",\s+label: "Asistencia y rostros",\s+icon: IconUsers,\s+roles: \["ADMIN", "OFFICE"\]/);
+  assert.match(nav, /href: "\/employees\/attendance",\s+label: "Asistencia",\s+icon: IconUsers,\s+roles: \["ADMIN", "OFFICE"\]/);
 });
 
 test('WhatsApp reports, tasks and notifications belong to Tools with unchanged permissions and routes', () => {
@@ -67,24 +67,24 @@ test('WhatsApp reports, tasks and notifications belong to Tools with unchanged p
     assert.ok(tools.includes(`href: "${href}"`));
     assert.equal(nav.split(`href: "${href}"`).length - 1, 1);
   }
-  assert.equal((tools.match(/roles: \["ADMIN", "OFFICE"\]/g) ?? []).length, 8);
+  assert.equal((tools.match(/roles: \["ADMIN", "OFFICE"\]/g) ?? []).length, 6);
 });
 
-test('hour meters and maintenance share one sidebar group while retaining individual permissions', () => {
+test('inventory contains hour meters, maintenance and inventory entry while retaining individual permissions', () => {
   const nav = readFileSync(new URL('../components/Nav.tsx', import.meta.url), 'utf8');
-  assert.match(nav, /label: "Horómetros y mantenimientos",\s+icon: IconTools,\s+roles: \["ADMIN", "OFFICE", "OPERATOR"\],\s+children: \[/);
+  assert.match(nav, /label: "Inventario",[\s\S]*?children: \[/);
   assert.match(nav, /href: "\/inventory\/hour-meter",\s+label: "Horómetros",\s+icon: IconGauge,\s+roles: \["ADMIN", "OFFICE", "OPERATOR"\]/);
   assert.match(nav, /href: "\/inventory\/maintenance",\s+label: "Mantenimientos",\s+icon: IconTools,\s+roles: \["ADMIN", "OFFICE"\]/);
 });
 
-test('employee navigation excludes reports and attendance owned by other sections', () => {
+test('employee navigation owns attendance and excludes WhatsApp reports', () => {
   const nav = readFileSync(new URL('../components/Nav.tsx', import.meta.url), 'utf8');
   const employeeGroup = nav.slice(nav.indexOf('label: "Empleados"'), nav.indexOf('title: "Configuración"'));
   const exclusions = [...employeeGroup.matchAll(/excludedPrefixes: \[([^\]]+)\]/g)];
   assert.equal(exclusions.length, 2);
   for (const [, values] of exclusions) {
     assert.ok(values.includes('"/employees/whatsapp-reports"'));
-    assert.ok(values.includes('"/employees/attendance"'));
+    if (values.includes('"/employees/payroll"')) assert.ok(values.includes('"/employees/attendance"'));
   }
   assert.match(nav, /label: "Empleados", icon: IconUsers,[^\n]+excludedPrefixes: \[[^\n]+"\/employees\/whatsapp-reports"/);
 });
@@ -110,4 +110,20 @@ test('personal profile is one direct searchable navigation link rather than an a
   assert.doesNotMatch(nav, /href: ['"]\/profile\?tab=/);
   const profileEntries = buildNavigationSearchEntries([{ title: 'General', links: [{ href: '/profile', label: 'Mi perfil' }] }]);
   assert.equal(searchNavigation(profileEntries, 'mi perfil')[0].href, '/profile');
+});
+
+
+test('retired pages and standalone loans are absent from navigation while attendance belongs to employees', () => {
+  const nav = readFileSync(new URL('../components/Nav.tsx', import.meta.url), 'utf8');
+  for (const route of ['/tools/pdf-editor', '/inventory/scaffold-modulations', '/settings/loans', '/customers/whatsapp']) assert.ok(!nav.includes(`href: "${route}"`));
+  const employees = nav.slice(nav.indexOf('label: "Empleados"'), nav.indexOf('title: "Configuración"'));
+  assert.ok(employees.includes('label: "Asistencia"'));
+});
+
+test('asset search entries include code and identity and route to an encoded equipment detail', () => {
+  const { buildAssetSearchEntries } = loadTransportModule('../../lib/navigation-search.ts');
+  const [entry] = buildAssetSearchEntries([{ id: 'a/b', publicCode: 'REV-0042', description: 'Mezcladora', serialOrEngine: 'SN123', brand: 'Honda' }]);
+  assert.equal(entry.href, '/inventory/serialized-assets/a%2Fb');
+  assert.match(entry.label, /REV-0042 · Mezcladora/);
+  assert.match(entry.group, /SN123 · Honda/);
 });

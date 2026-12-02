@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { viewportComboboxProps } from '@/lib/select-positioning';
 import { Alert, Button, Card, Group, Loader, Modal, Select, Stack, Text } from '@mantine/core';
 import { api } from '@/lib/api';
 import { getSerialDisplayName } from '@/lib/serial-assets';
@@ -74,7 +75,7 @@ function ImplementOptions({ warehouseId, warehouses, customerWorksiteId, selecte
   return <Stack>
     <Select label="Equipo" searchable value={parentId} disabled={loadingParents}
       onChange={setParentId} data={parents.map(row => ({ value: row.selectionId ?? row.assetId, label: row.name }))} />
-    <Select label="Salen de" searchable value={sourceWarehouse} onChange={setSourceWarehouse}
+    <Select label="Salen de" comboboxProps={viewportComboboxProps} maxDropdownHeight="var(--select-available-height, 280px)" searchable value={sourceWarehouse} onChange={setSourceWarehouse}
       data={warehouses.map(row => ({ value: row.id, label: row.name }))} />
     {loadingParents || loading ? <Loader size="sm" aria-label="Cargando implementos" /> : null}
     {error ? <Alert color="red">{error}</Alert> : null}

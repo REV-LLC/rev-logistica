@@ -1,5 +1,7 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -51,16 +53,6 @@ import {
   type NotificationTopic,
 } from '@/lib/maintenance-types';
 
-const VEHICLE_TYPE_OPTIONS = ['CAMION/CAMIONETA', 'AUTOMOVIL', 'MOTO', 'GRUA'];
-const CAPACITY_OPTIONS = Array.from({ length: 91 }, (_, index) => {
-  const value = 1 + index / 10;
-  const normalizedValue = value.toFixed(1).replace('.', ',');
-  const displayValue = Number.isInteger(value) ? String(value) : value.toFixed(1);
-  return {
-    value: normalizedValue,
-    label: `${displayValue} ${value === 1 ? 'tonelada' : 'toneladas'}`,
-  };
-});
 
 type Vehicle = {
   id: string;
@@ -806,20 +798,20 @@ export default function VehiclesPage() {
                   </SimpleGrid>
 
                   <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-                    <Select
+                    <CatalogSelect
                       label="Tipo"
                       name="vehicleType"
                       value={form.type}
-                      data={VEHICLE_TYPE_OPTIONS}
+                      catalogGroup="VEHICLE_TYPES"
                       onChange={(value) => setForm({ ...form, type: value ?? '' })}
                       clearable
                       leftSection={<IconSteeringWheel size={16} />}
                     />
-                    <Select
+                    <CatalogSelect
                       label="Peso (Toneladas)"
                       name="capacity"
                       value={form.capacity}
-                      data={CAPACITY_OPTIONS}
+                      catalogGroup="VEHICLE_CAPACITIES"
                       searchable
                       clearable
                       onChange={(value) => setForm({ ...form, capacity: value ?? '' })}

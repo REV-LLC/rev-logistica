@@ -1,5 +1,7 @@
 "use client";
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import { useState } from "react";
 import {
   Button,
@@ -124,15 +126,14 @@ export default function CommercialModeCard({
         <details>
           <summary style={{ cursor: 'pointer' }}>Cálculo automático · {unitLabels[mode.unit]}</summary>
           <SimpleGrid cols={{ base: 1, sm: 2 }} mt="sm">
-            <Select label="De dónde sale la cantidad" allowDeselect={false} value={mode.unit} disabled={disabled}
-              data={[{ value: 'DAY', label: 'Días del alquiler' }, { value: 'HOUR', label: 'Horas reportadas' },
-                { value: 'METER', label: 'Metros reportados' }]}
+            <CatalogSelect label="De dónde sale la cantidad" allowDeselect={false} value={mode.unit} disabled={disabled}
+              catalogGroup="COMMERCIAL_QUANTITY_UNITS"
               description="Cambiar el cálculo reinicia precio y mínimo."
               onChange={unit => { if (unit && unit !== mode.unit) onChange({ ...mode, unit: unit as CommercialUnit,
                 minimum: { value: '0', basis: unit === 'HOUR' ? 'PER_REPORTED_DAY' : 'PER_RENTAL' },
                 pricing: { source: 'FIXED', amount: '' } }); }} />
-            <Select label="Tipo de tarifa" value={mode.pricing.source} allowDeselect={false} disabled={disabled}
-              data={[{ value: 'FIXED', label: 'Precio de esta combinación' }, { value: 'CATALOG', label: 'Precio del catálogo (mismo cálculo)' }]}
+            <CatalogSelect label="Tipo de tarifa" value={mode.pricing.source} allowDeselect={false} disabled={disabled}
+              catalogGroup="COMMERCIAL_RATE_SOURCES"
               onChange={source => { if (source && source !== mode.pricing.source) onChange({ ...mode,
                 pricing: source === 'CATALOG' ? { source: 'CATALOG' } : { source: 'FIXED', amount: '' } }); }} />
           </SimpleGrid>
@@ -161,15 +162,12 @@ export default function CommercialModeCard({
                   })
                 }
               />
-              <Select
+              <CatalogSelect
                 label="Condición"
                 allowDeselect={false}
                 disabled={disabled}
                 value={condition.presence}
-                data={[
-                  { value: "PRESENT", label: "Va con el equipo" },
-                  { value: "ABSENT", label: "No va con el equipo" },
-                ]}
+                catalogGroup="COMMERCIAL_PRESENCE_CONDITIONS"
                 onChange={(presence) =>
                   onChange({
                     ...mode,
@@ -253,7 +251,7 @@ export default function CommercialModeCard({
           <Stack gap="xs">
             <Text fw={600}>Cómo se cobran los elementos que acompañan</Text>
             {groups.map((group) => (
-              <Select
+              <CatalogSelect
                 key={group.id}
                 label={group.name || "Grupo sin nombre"}
                 disabled={disabled}
@@ -263,16 +261,7 @@ export default function CommercialModeCard({
                   mode.parts.find((part) => part.groupId === group.id)
                     ?.treatment ?? null
                 }
-                data={[
-                  {
-                    value: "INCLUDED",
-                    label: "Tarifa $0 en este conjunto",
-                  },
-                  {
-                    value: "INDEPENDENT",
-                    label: "Tarifa propia del elemento",
-                  },
-                ]}
+                catalogGroup="COMMERCIAL_PRICING_MODES"
                 onChange={(treatment) =>
                   onChange({
                     ...mode,

@@ -1,4 +1,6 @@
 "use client";
+
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import { useState } from "react";
 import {
   Button,
@@ -83,16 +85,12 @@ export default function ConfigurationEntryOptions({
               }
             />
             {draft.role === "ACCESSORY" ? (
-              <Select
+              <CatalogSelect
                 label="Cómo se controla"
                 value={draft.newPart.kind}
                 allowDeselect={false}
                 disabled={disabled}
-                data={[
-                  { value: "INDIVIDUAL", label: "Una pieza identificada" },
-                  { value: "RETURNABLE", label: "Por cantidad, se devuelve" },
-                  { value: "CONSUMABLE", label: "Por cantidad, se consume" },
-                ]}
+                catalogGroup="IMPLEMENT_CONTROL_TYPES"
                 onChange={(kind) =>
                   patch({
                     quantity: 1,
@@ -139,16 +137,12 @@ export default function ConfigurationEntryOptions({
               />
             ) : null}
             {!accessoryParent ? (
-              <Select
+              <CatalogSelect
                 label="Puede usarse con"
                 value={draft.newPart.compatibility ?? "PARENT"}
                 allowDeselect={false}
                 disabled={disabled || draft.newPart.exclusive}
-                data={[
-                  { value: "PARENT", label: "Este equipo" },
-                  { value: "SUBFAMILY", label: "Equipos de esta subfamilia" },
-                  { value: "FAMILY", label: "Equipos de esta familia" },
-                ]}
+                catalogGroup="IMPLEMENT_COMPATIBILITY_SCOPES"
                 onChange={(value) =>
                   patchNew({
                     compatibility: value as "PARENT" | "SUBFAMILY" | "FAMILY",

@@ -1,5 +1,7 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import AppAvatar from '@/components/AppAvatar';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -359,15 +361,11 @@ export default function ProvidersPage() {
                 onChange={(event) => setSearch(event.currentTarget.value)}
                 leftSection={<IconSearch size={16} />}
               />
-              <Select
+              <CatalogSelect
                 aria-label="Filtrar proveedores por estado"
                 value={statusFilter}
                 onChange={(value) => setStatusFilter((value as typeof statusFilter) ?? 'ALL')}
-                data={[
-                  { value: 'ALL', label: 'Todos los estados' },
-                  { value: 'ACTIVE', label: 'Activos' },
-                  { value: 'INACTIVE', label: 'Inactivos' },
-                ]}
+                catalogGroup="PROVIDER_STATUS_FILTERS"
                 allowDeselect={false}
               />
             </SimpleGrid>

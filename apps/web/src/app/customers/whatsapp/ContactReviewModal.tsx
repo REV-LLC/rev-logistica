@@ -1,4 +1,6 @@
 "use client";
+
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -322,11 +324,11 @@ export default function ContactReviewModal({
               disabled={busy}
             />
             <Group grow>
-              <Select
+              <CatalogSelect
                 label="Tipo de documento"
                 value={documentType}
                 onChange={(v) => setDocumentType(v ?? "NIT")}
-                data={["NIT", "CC"]}
+                catalogGroup="IDENTIFICATION_TYPES"
                 disabled={busy}
               />
               <TextInput

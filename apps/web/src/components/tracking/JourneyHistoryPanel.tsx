@@ -1,4 +1,6 @@
 'use client';
+
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import type { CSSProperties } from 'react';
 import { Accordion, Alert, Badge, Button, Group, Loader, Paper, SegmentedControl, Select, Stack, Switch, Text, Title } from '@mantine/core';
 import { IconChevronRight, IconClock, IconFocus2, IconRoute } from '@tabler/icons-react';
@@ -31,7 +33,7 @@ export default function JourneyHistoryPanel(p: Props) {
     <Text size="xs" c="dimmed">Consulta y selecciona un recorrido para verlo en el mapa.</Text>
    </div></Group>
    <div className={classes.routeFilters}>
-    <Select label="Período" aria-label="Período del recorrido" value={p.range} onChange={p.onRangeChange} allowDeselect={false} data={[{value:'today',label:'Hoy'},{value:'1',label:'Última hora'},{value:'3',label:'Últimas 3 horas'},{value:'date',label:'Elegir fecha'}]} />
+    <CatalogSelect label="Período" aria-label="Período del recorrido" value={p.range} onChange={p.onRangeChange} allowDeselect={false} catalogGroup="JOURNEY_PERIODS" />
     {p.range === 'date' ? <Select className={classes.routeDate} label="Fecha" aria-label="Fecha del recorrido" value={p.date} data={p.dateOptions} searchable allowDeselect={false} onChange={value=>{if(value)p.onDateChange(value);}} /> : null}
     <Select className={classes.routeSelector} label="Recorrido" aria-label="Seleccionar recorrido" value={selected?.id || 'all'} allowDeselect={false} disabled={!journeys?.length}
      onChange={value=>{if(value)p.onSelectJourney(value==='all'?null:value);}}

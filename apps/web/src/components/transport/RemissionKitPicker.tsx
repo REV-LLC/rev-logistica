@@ -1,4 +1,5 @@
 "use client";
+import { viewportComboboxProps } from '@/lib/select-positioning';
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { Alert, NumberInput, Paper, Select, Stack, Text } from "@mantine/core";
 import InventoryItemPickerModal, {
@@ -89,6 +90,8 @@ export default function RemissionKitPicker({
           <Stack>
             {loadError ? <Alert color="red">{loadError}</Alert> : null}
             <Select
+                            comboboxProps={viewportComboboxProps}
+                            maxDropdownHeight="var(--select-available-height, 280px)"
               label="Conjunto"
               placeholder={loading ? "Cargando..." : "Seleccionar conjunto"}
               searchable
@@ -132,6 +135,8 @@ export default function RemissionKitPicker({
                         </Text>
                         {options.length > 1 ? (
                           <Select
+                            comboboxProps={viewportComboboxProps}
+                            maxDropdownHeight="var(--select-available-height, 280px)"
                             label="Procedencia"
                             placeholder="Seleccionar bodega / propietario"
                             data={options.map((item) => ({

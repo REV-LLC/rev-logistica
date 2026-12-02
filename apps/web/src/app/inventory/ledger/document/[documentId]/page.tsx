@@ -1,5 +1,7 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import AppImage from '@/components/AppImage';
 import ApprovalResolutionDialog from '@/components/transport/ApprovalResolutionDialog';
 import { documentCompositionPayload } from '@/components/transport/request-items';
@@ -199,11 +201,6 @@ type CreateSerializedAssetResponse = {
   };
 };
 
-const FUEL_OPTIONS = [
-  { value: 'GASOLINA', label: 'Gasolina' },
-  { value: 'DIESEL', label: 'Diesel' },
-  { value: 'ELECTRICO', label: 'Electrico' },
-];
 
 function formatDocType(value: string) {
   if (value === 'REMISSION') return 'RM';
@@ -2096,9 +2093,9 @@ export default function DocumentDetailPage() {
               min={1900}
               max={2100}
             />
-            <Select
+            <CatalogSelect
               label="Combustible (opcional)"
-              data={FUEL_OPTIONS}
+              catalogGroup="EQUIPMENT_FUELS"
               value={createSerialFuel}
               onChange={(value) => setCreateSerialFuel(value)}
               clearable

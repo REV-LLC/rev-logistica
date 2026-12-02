@@ -7,6 +7,7 @@ import Link from "@/components/PageTransitionLink";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ActionIcon,
   Badge,
   Box,
   Button,
@@ -44,7 +45,6 @@ import {
   IconFileCertificate,
   IconGauge,
   IconHome,
-  IconRulerMeasure,
   IconMap2,
   IconMessageCircle,
   IconSettings,
@@ -68,6 +68,7 @@ type NavLinkItem = {
     searchParam: { key: string; value: string };
   }>;
   exact?: boolean;
+  navigateOnClick?: boolean;
   children?: NavLinkItem[];
 };
 
@@ -80,7 +81,6 @@ const sections: NavSection[] = [
   {
     title: "Operación",
     links: [
-      { href: "/employees/attendance", label: "Asistencia y rostros", icon: IconUsers, roles: ["ADMIN", "OFFICE"] },
       { href: "/transport/generate", label: "Crear documento", icon: IconFilePlus, roles: ["WAREHOUSE_TABLET"] },
       { href: "/transport/requests", label: "Documentos de bodega", icon: IconClipboardList, roles: ["WAREHOUSE_TABLET"] },
       {
@@ -147,84 +147,24 @@ const sections: NavSection[] = [
       },
       {
         href: "/inventory/warehouse?scope=own",
-        label: "Existencias",
+        label: "Inventario",
         icon: IconBox,
         roles: ["ADMIN", "OFFICE"],
+        navigateOnClick: true,
+        activeRoutes: [{ pathnamePrefix: "/inventory/serialized-assets/", searchParam: { key: "scope", value: "own" } }],
         children: [
-          {
-            href: "/inventory/warehouse?scope=own&view=serial",
-            label: "Equipos",
-            icon: IconTools,
-            roles: ["ADMIN", "OFFICE"],
-            activePrefixes: [
-              "/inventory/warehouse?scope=own&view=serial",
-            ],
-            activeRoutes: [
-              {
-                pathnamePrefix: "/inventory/serialized-assets/",
-                searchParam: { key: "scope", value: "own" },
-              },
-            ],
-          },
-          {
-            href: "/inventory/warehouse?scope=own&view=bulk",
-            label: "Materiales y consumibles",
-            icon: IconBox,
-            roles: ["ADMIN", "OFFICE"],
-            exact: true,
-          },
+          { href: "/inventory/hour-meter", label: "Horómetros", icon: IconGauge, roles: ["ADMIN", "OFFICE", "OPERATOR"] },
+          { href: "/inventory/maintenance", label: "Mantenimientos", icon: IconTools, roles: ["ADMIN", "OFFICE"] },
+          { href: "/inventory/bulk-adjustments", label: "Agregar inventario", icon: IconBox, roles: ["ADMIN", "OFFICE"], activePrefixes: ["/inventory/bulk-adjustments"], activeHrefs: ["/inventory/serialized-assets"] },
         ],
       },
+      { href: "/inventory/hour-meter", label: "Horómetros", icon: IconGauge, roles: ["OPERATOR"] },
       {
         href: "/inventory/warehouse?scope=allied",
-        label: "Bodegas",
+        label: "Bodegas proveedoras",
         icon: IconBuildingWarehouse,
         roles: ["ADMIN", "OFFICE"],
-        children: [
-          {
-            href: "/inventory/warehouse?scope=allied",
-            label: "Bodegas proveedoras",
-            icon: IconBuildingWarehouse,
-            roles: ["ADMIN", "OFFICE"],
-            exact: true,
-            activeRoutes: [
-              {
-                pathnamePrefix: "/inventory/serialized-assets/",
-                searchParam: { key: "scope", value: "allied" },
-              },
-            ],
-          },
-          {
-            href: "/inventory/bulk-adjustments",
-            label: "Agregar inventario",
-            icon: IconBox,
-            roles: ["ADMIN", "OFFICE"],
-            activePrefixes: [
-              "/inventory/bulk-adjustments",
-            ],
-            activeHrefs: ["/inventory/serialized-assets"],
-          },
-        ],
-      },
-      {
-        href: "/inventory/maintenance",
-        label: "Horómetros y mantenimientos",
-        icon: IconTools,
-        roles: ["ADMIN", "OFFICE", "OPERATOR"],
-        children: [
-          {
-            href: "/inventory/hour-meter",
-            label: "Horómetros",
-            icon: IconGauge,
-            roles: ["ADMIN", "OFFICE", "OPERATOR"],
-          },
-          {
-            href: "/inventory/maintenance",
-            label: "Mantenimientos",
-            icon: IconTools,
-            roles: ["ADMIN", "OFFICE"],
-          },
-        ],
+        activeRoutes: [{ pathnamePrefix: "/inventory/serialized-assets/", searchParam: { key: "scope", value: "allied" } }],
       },
     ],
   },
@@ -249,12 +189,6 @@ const sections: NavSection[] = [
         icon: IconUsers,
         roles: ["ADMIN", "OFFICE"],
         children: [
-          {
-            href: "/customers/whatsapp",
-            label: "Chats de clientes",
-            icon: IconMessageCircle,
-            roles: ["ADMIN", "OFFICE"],
-          },
           {
             href: "/customers",
             label: "Clientes",
@@ -288,8 +222,9 @@ const sections: NavSection[] = [
         icon: IconUser,
         roles: ["ADMIN", "OFFICE"],
         activePrefixes: ["/employees"],
-        excludedPrefixes: ["/employees/whatsapp-reports", "/employees/attendance"],
+        excludedPrefixes: ["/employees/whatsapp-reports"],
         children: [
+          { href: "/employees/attendance", label: "Asistencia", icon: IconUsers, roles: ["ADMIN", "OFFICE"] },
           { href: "/employees", label: "Directorio", icon: IconUsers, roles: ["ADMIN", "OFFICE"], excludedPrefixes: ["/employees/payroll", "/employees/activities", "/employees/affiliations", "/employees/whatsapp-reports", "/employees/attendance"] },
           { href: "/employees/affiliations", label: "EPS y ARL", icon: IconTag, roles: ["ADMIN", "OFFICE"] },
           { href: "/employees/payroll", label: "Nómina", icon: IconFileDollar, roles: ["ADMIN", "OFFICE"] },
@@ -301,7 +236,6 @@ const sections: NavSection[] = [
   {
     title: "Configuración",
     links: [
-      { href: "/settings/loans", label: "Préstamos", icon: IconFileDollar, roles: ["ADMIN"] },
       { href: "/settings/warehouse-tablets", label: "Tablets de bodega", icon: IconBuildingWarehouse, roles: ["ADMIN"] },
       {
         href: "/settings/task-notifications",
@@ -339,12 +273,6 @@ const toolLinks: NavLinkItem[] = [
     roles: ["ADMIN", "OFFICE"],
   },
   {
-    href: "/tools/pdf-editor",
-    label: "Editor de PDF",
-    icon: IconFileCertificate,
-    roles: ["ADMIN", "OFFICE"],
-  },
-  {
     href: "/tools/quotation",
     label: "Cotización",
     icon: IconFileDollar,
@@ -354,12 +282,6 @@ const toolLinks: NavLinkItem[] = [
     href: "/transport/cost",
     label: "Costo de transporte",
     icon: IconMap2,
-    roles: ["ADMIN", "OFFICE"],
-  },
-  {
-    href: "/inventory/scaffold-modulations",
-    label: "Modulaciones",
-    icon: IconRulerMeasure,
     roles: ["ADMIN", "OFFICE"],
   },
   { href: "/data", label: "Exportar datos", icon: IconDatabaseExport, roles: ["ADMIN", "OFFICE"] },
@@ -624,7 +546,7 @@ export default function Nav({ onNavigate }: NavProps) {
     const isActive = isLinkActive(link);
     const hasChildren = Boolean(link.children?.length);
     const isExpanded =
-      openedLinkHref === undefined ? isActive : openedLinkHref === link.href;
+      openedLinkHref === undefined ? (isActive || Boolean(link.navigateOnClick)) : openedLinkHref === link.href;
 
     if (hasChildren) {
       const expandableKey = `link:${link.href}`;
@@ -635,11 +557,14 @@ export default function Nav({ onNavigate }: NavProps) {
           ref={(node) => registerExpandableItem(expandableKey, node)}
           gap={0}
         >
+          <Group gap={0} wrap="nowrap">
           <NavLink
-            component="button"
+            component={Link}
+            href={link.href}
             label={link.label}
             active={isActive}
-            aria-expanded={isExpanded}
+            aria-expanded={link.navigateOnClick ? undefined : isExpanded}
+            style={{ flex: 1 }}
             styles={{
               root: {
                 borderRadius: 14,
@@ -671,7 +596,7 @@ export default function Nav({ onNavigate }: NavProps) {
               },
             }}
             leftSection={<NavItemIcon icon={Icon} active={isActive} />}
-            rightSection={
+            rightSection={link.navigateOnClick ? null : (
               <IconChevronDown
                 size={14}
                 stroke={2}
@@ -680,14 +605,23 @@ export default function Nav({ onNavigate }: NavProps) {
                   transition: "transform 160ms ease",
                 }}
               />
-            }
-            onClick={() =>
+            )}
+            onClick={(event) => {
+              if (link.navigateOnClick) { onNavigate?.(); return; }
+              event.preventDefault();
               setLinkAccordion({
                 routeKey,
                 href: isExpanded ? null : link.href,
-              })
-            }
+              });
+            }}
           />
+          {link.navigateOnClick ? <ActionIcon
+            variant="subtle" color="gray" size="sm"
+            aria-label={isExpanded ? 'Contraer opciones de inventario' : 'Expandir opciones de inventario'}
+            aria-expanded={isExpanded}
+            onClick={() => setLinkAccordion({ routeKey, href: isExpanded ? null : link.href })}
+          ><IconChevronDown size={14} style={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }} /></ActionIcon> : null}
+          </Group>
           <Collapse
             in={isExpanded}
             onTransitionEnd={() => {

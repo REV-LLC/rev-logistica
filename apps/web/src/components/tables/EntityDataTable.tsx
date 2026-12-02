@@ -1,4 +1,5 @@
 'use client';
+import { useCatalogOptions } from '@/components/catalog/CatalogOptionsProvider';
 
 import { Fragment, type ReactNode } from 'react';
 import {
@@ -57,11 +58,12 @@ export default function EntityDataTable<T>({
   onSortChange,
   pagination,
   onPageSizeChange,
-  pageSizeOptions = [10, 20, 50],
+  pageSizeOptions,
   tableMinWidth = 760,
   isRowExpanded,
   renderExpandedRow,
 }: EntityDataTableProps<T>) {
+  const configuredPageSizes = useCatalogOptions('TABLE_PAGE_SIZES', pagination ? String(pagination.pageSize) : null);
   const visibleMobileColumns = columns.filter((column) => getMobilePriority(column) !== 'hidden');
   const primaryMobileColumns = visibleMobileColumns.filter(
     (column) => getMobilePriority(column) === 'primary',
@@ -112,7 +114,7 @@ export default function EntityDataTable<T>({
             aria-label="Filas por página"
             value={String(pagination.pageSize)}
             onChange={(value: string | null) => value && onPageSizeChange(Number(value))}
-            data={pageSizeOptions.map((size) => ({ value: String(size), label: `${size} por página` }))}
+            data={configuredPageSizes.filter(option => !pageSizeOptions || pageSizeOptions.includes(Number(option.value)))}
             allowDeselect={false}
             size="xs"
             w={130}

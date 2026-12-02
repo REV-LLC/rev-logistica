@@ -1,4 +1,6 @@
 "use client";
+
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -117,7 +119,7 @@ export default function ExistingPartPicker({
   }, [source, query, page, role, recommendation]);
   return (
     <Stack>
-      {!recommendation ? <Select
+      {!recommendation ? <CatalogSelect
         label="Buscar en"
         value={source}
         allowDeselect={false}
@@ -125,18 +127,7 @@ export default function ExistingPartPicker({
           setSource(v!);
           setPage(0);
         }}
-        data={[
-          {
-            value: "parts",
-            label:
-              "Implementos anteriores",
-          },
-          {
-            value: "assets",
-            label: "Unidades individuales",
-          },
-          { value: 'bulk', label: 'Implementos por cantidad' },
-        ]}
+        catalogGroup="EXISTING_PART_SOURCES"
       /> : null}
       <Group align="end">
         <TextInput

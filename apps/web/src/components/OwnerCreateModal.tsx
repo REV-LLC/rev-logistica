@@ -1,5 +1,7 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import {
   Alert,
   Button,
@@ -38,10 +40,6 @@ export const emptyOwnerCreateForm: OwnerCreateForm = {
   email: '',
 };
 
-const identityTypeOptions = [
-  { value: 'NIT', label: 'NIT' },
-  { value: 'CC', label: 'CC' },
-];
 
 function onlyDigits(value: string) {
   return value.replace(/\D/g, '');
@@ -141,9 +139,9 @@ export default function OwnerCreateModal({
             />
 
             <Group align="flex-start" gap="md" grow={false}>
-              <Select
+              <CatalogSelect
                 label="Tipo"
-                data={identityTypeOptions}
+                catalogGroup="IDENTIFICATION_TYPES"
                 value={form.identityType}
                 onChange={(value) =>
                   onChange((previous) => ({

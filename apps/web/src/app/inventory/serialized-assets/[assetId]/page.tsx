@@ -1,5 +1,6 @@
 'use client';
 
+import { useCatalogOptions } from '@/components/catalog/CatalogOptionsProvider';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import {
   ActionIcon,
@@ -136,11 +137,6 @@ type AssetLocationResponse = {
 
 type AssetLedgerItem = AssetLedgerResponse['items'][number];
 
-const FUEL_OPTIONS = [
-  { value: 'GASOLINA', label: 'GASOLINA' },
-  { value: 'DIESEL', label: 'DIESEL' },
-  { value: 'ELECTRICO', label: 'ELECTRICO' },
-];
 const EMPTY_VALUE = 'N/A';
 const displayValue = (value: string | number | null | undefined) => {
   if (value == null) return EMPTY_VALUE;
@@ -210,6 +206,7 @@ function EditSerializedAssetPage() {
   const [model, setModel] = useState('');
   const [year, setYear] = useState<number | ''>('');
   const [fuel, setFuel] = useState('');
+  const fuelOptions = useCatalogOptions('EQUIPMENT_FUELS', fuel);
   const [assetImageUrl, setAssetImageUrl] = useState('');
   const [assetImageFileObjectId, setAssetImageFileObjectId] = useState<string | null>(null);
   const [imageUploading, setImageUploading] = useState(false);
@@ -354,8 +351,8 @@ function EditSerializedAssetPage() {
     return getAssetDisplayLabel({ ...asset, brand, model });
   }, [asset, brand, model]);
   const fuelLabel = useMemo(
-    () => displayValue(FUEL_OPTIONS.find((option) => option.value === fuel)?.label ?? fuel),
-    [fuel],
+    () => displayValue(fuelOptions.find((option) => option.value === fuel)?.label ?? fuel),
+    [fuel, fuelOptions],
   );
   const warehouseCurrentName = useMemo(
     () => displayValue(assetLocation?.warehouse?.name),
@@ -735,7 +732,7 @@ function EditSerializedAssetPage() {
                     onImplementChange={setIsImplement}
                     brand={brand}
                     fuel={fuel}
-                    fuelOptions={FUEL_OPTIONS}
+                    fuelOptions={fuelOptions}
                     imageUploading={imageUploading}
                     model={model}
                     registrationNumber={registrationNumber}

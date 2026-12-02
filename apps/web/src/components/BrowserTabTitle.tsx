@@ -14,7 +14,6 @@ const routeTitles: Array<[prefix: string, title: string]> = [
   ['/inventory/provider-pickups', 'Recogidas en proveedor'],
   ['/inventory/provider-returns', 'Entregas a proveedor'],
   ['/inventory/dispatch-return', 'Remisión y devolución'],
-  ['/inventory/scaffold-modulations', 'Modulaciones'],
   ['/inventory/bulk-adjustments', 'Agregar inventario'],
   ['/inventory/maintenance', 'Mantenimientos'],
   ['/inventory/hour-meter', 'Horómetros'],
@@ -38,7 +37,7 @@ const routeTitles: Array<[prefix: string, title: string]> = [
   ['/providers', 'Proveedores'],
   ['/attendance', 'Mi asistencia'],
   ['/employees/affiliations', 'EPS y ARL'],
-  ['/employees/attendance', 'Asistencia y rostros'],
+  ['/employees/attendance', 'Asistencia'],
   ['/employees/whatsapp-reports', 'Reportes WhatsApp'],
   ['/employees/activities', 'Bitácora de empleados'],
   ['/employees/payroll', 'Nómina'],
@@ -47,7 +46,6 @@ const routeTitles: Array<[prefix: string, title: string]> = [
   ['/settings/catalog-options', 'Catálogo de ítems'],
   ['/settings/asset-components', 'Componentes de equipos'],
   ['/tools/quotation', 'Cotización'],
-  ['/tools/pdf-editor', 'Editor de PDF'],
   ['/data', 'Exportar datos'],
   ['/documents/shared', 'Documento compartido'],
   ['/actualizar-datos', 'Actualizar datos'],
@@ -61,7 +59,7 @@ function getPageTitle(pathname: string, scope: string | null, view: string | nul
     if (scope !== 'own') return 'Bodegas proveedoras';
     if (view === 'bulk') return 'Materiales y consumibles';
     if (view === 'serial') return 'Equipos';
-    return 'Existencias';
+    return 'Inventario';
   }
 
   if (pathname.startsWith('/inventory/serialized-assets/')) {

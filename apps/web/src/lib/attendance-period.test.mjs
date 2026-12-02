@@ -14,7 +14,7 @@ test("worker journeys default to fifteen days and dashboard links send the same 
   const cards = readFileSync(new URL("../app/employees/attendance/components/AttendanceEmployeeCards.tsx", import.meta.url), "utf8");
   const dashboard = readFileSync(new URL("../components/dashboard/AttendanceCard.tsx", import.meta.url), "utf8");
   assert.match(cards, /requestedRange \?\? presetRange\(initialEmployeeId \? "last15" : "month"\)/);
-  assert.match(cards, /value: "last15", label: "Últimos 15 días"/);
+  assert.match(cards, /catalogGroup="ATTENDANCE_PERIODS"/);
   assert.match(dashboard, /attendanceEmployeeHref\(employee.id, attendancePresetRange\('last15', report.date\)\)/);
 });
 test("this month includes every calendar day, including leap years and year-end", () => {

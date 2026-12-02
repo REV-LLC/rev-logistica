@@ -1,5 +1,7 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import CollectionLoading from '@/components/CollectionLoading';
 
 import AppImage from '@/components/AppImage';
@@ -29,6 +31,7 @@ import {
   Text,
   TextInput,
   ThemeIcon,
+  Title,
 } from '@mantine/core';
 import {
   IconArrowLeft,
@@ -229,7 +232,7 @@ export default function WarehouseInventoryPageClient({
       ? 'BULK'
       : searchParams.get('view') === 'serial'
         ? 'SERIAL'
-        : 'ALL';
+        : inventoryScope === 'own' ? 'BULK' : 'ALL';
   const isOwnInventory = inventoryScope === 'own';
   const isProviderDetail = detailMode && !isOwnInventory;
   const providerView = searchParams.get('providerView') === 'available' ? 'AVAILABLE' : 'CATALOG';
@@ -370,15 +373,7 @@ export default function WarehouseInventoryPageClient({
     return new Map(owners.map((owner) => [owner.id, owner]));
   }, [owners]);
 
-  const typeOptions = [
-    { value: 'OWN', label: 'Propia' },
-    { value: 'ALLY', label: 'Aliada' },
-  ];
 
-  const activeOptions = [
-    { value: 'true', label: 'Activa' },
-    { value: 'false', label: 'Inactiva' },
-  ];
 
   const handleFetch = async (
     targetWarehouseId?: string | null,
@@ -1137,6 +1132,21 @@ export default function WarehouseInventoryPageClient({
 
   return (
     <main className={glass.page}>
+      {isOwnInventory ? <Container size="xl" py="md">
+        <Group justify="space-between" wrap="wrap">
+          <Title order={1} size="h2">Inventario</Title>
+          <SegmentedControl
+            aria-label="Tipo de inventario"
+            value={inventoryView}
+            data={[{ value: 'BULK', label: 'Bulk' }, { value: 'SERIAL', label: 'Serial' }]}
+            onChange={(view) => {
+              const params = new URLSearchParams(searchParams.toString());
+              params.set('view', view.toLowerCase());
+              router.replace(`/inventory/warehouse?${params.toString()}`, { scroll: false });
+            }}
+          />
+        </Group>
+      </Container> : null}
       {inventoryView === 'SERIAL' && isOwnInventory ? (
         <>
         {(ownerAssetsLoading || warehousesLoading) && !currentOwnerAssets ? <Container size="xl" py="xl"><CollectionLoading label="Cargando equipos propios" /></Container> : null}
@@ -1689,13 +1699,9 @@ export default function WarehouseInventoryPageClient({
         hiddenFrom="sm"
       >
         <Stack gap="lg" pb="md">
-          <Select
+          <CatalogSelect
             label="Estado"
-            data={[
-              { value: 'ALL', label: 'Todas' },
-              { value: 'ACTIVE', label: 'Activas' },
-              { value: 'INACTIVE', label: 'Inactivas' },
-            ]}
+            catalogGroup="WAREHOUSE_STATUS_FILTERS"
             value={warehouseStatusFilter}
             onChange={(value) =>
               setWarehouseStatusFilter((value as WarehouseStatusFilter | null) ?? 'ALL')
@@ -1890,15 +1896,15 @@ export default function WarehouseInventoryPageClient({
               />
 
               <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-                <Select
+                <CatalogSelect
                   label="Tipo"
-                  data={typeOptions}
+                  catalogGroup="WAREHOUSE_TYPES"
                   value={createType}
                   onChange={(value) => setCreateType((value as 'OWN' | 'ALLY') ?? 'OWN')}
                 />
-                <Select
+                <CatalogSelect
                   label="Estado"
-                  data={activeOptions}
+                  catalogGroup="ACTIVE_STATES"
                   value={String(createActive)}
                   onChange={(value) => setCreateActive(value === 'true')}
                 />
@@ -2008,15 +2014,15 @@ export default function WarehouseInventoryPageClient({
               />
 
               <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-                <Select
+                <CatalogSelect
                   label="Tipo"
-                  data={typeOptions}
+                  catalogGroup="WAREHOUSE_TYPES"
                   value={editType}
                   onChange={(value) => setEditType((value as 'OWN' | 'ALLY') ?? 'OWN')}
                 />
-                <Select
+                <CatalogSelect
                   label="Estado"
-                  data={activeOptions}
+                  catalogGroup="ACTIVE_STATES"
                   value={String(editActive)}
                   onChange={(value) => setEditActive(value === 'true')}
                 />

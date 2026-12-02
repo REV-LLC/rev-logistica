@@ -1,5 +1,7 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -524,16 +526,13 @@ export default function WorksitesPage() {
               w="100%"
               flex={{ base: '1 1 100%', sm: '1 1 210px' }}
             />
-            <Select
+            <CatalogSelect
               aria-label="Filtrar obras por estado"
               placeholder="Todos los estados"
               clearable
               value={statusFilter}
               onChange={setStatusFilter}
-              data={[
-                { value: 'active', label: 'Activas' },
-                { value: 'inactive', label: 'Inactivas' },
-              ]}
+              catalogGroup="WORKSITE_STATUS_FILTERS"
               w="100%"
               flex={{ base: '1 1 100%', sm: '0 0 210px' }}
             />

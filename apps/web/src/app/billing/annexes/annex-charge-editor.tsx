@@ -1,4 +1,6 @@
 "use client";
+
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -196,12 +198,9 @@ export default function AnnexChargeEditor({
       >
         <Stack>
           {error && <Alert color="red">{error}</Alert>}
-          <Select
+          <CatalogSelect
             label="Tipo de cobro"
-            data={[
-              { value: "REPAIR", label: "Reparación" },
-              { value: "REPLACEMENT", label: "Reposición" },
-            ]}
+            catalogGroup="ANNEX_CHARGE_TYPES"
             value={charge.type}
             allowDeselect={false}
             disabled={locked}

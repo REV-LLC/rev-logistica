@@ -1,6 +1,7 @@
 'use client';
 
 import { forwardRef, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { viewportComboboxProps } from '@/lib/select-positioning';
 import { Select } from '@mantine/core';
 import { api, ApiError } from '@/lib/api';
 
@@ -122,6 +123,8 @@ const WarehouseSelect = forwardRef<HTMLInputElement, WarehouseSelectProps>(
         onChange={onChange}
         data={options}
         searchable
+        comboboxProps={viewportComboboxProps}
+        maxDropdownHeight="var(--select-available-height, 280px)"
         clearable={clearable}
         disabled={disabled || isLoading}
         required={required}

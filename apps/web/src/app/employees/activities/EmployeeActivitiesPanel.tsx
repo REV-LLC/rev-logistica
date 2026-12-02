@@ -1,5 +1,7 @@
 "use client";
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   Accordion,
@@ -666,9 +668,9 @@ export default function EmployeeActivitiesPanel({
               aria-label="Controles del calendario"
             >
               <div className={styles.periodControls}>
-                <Select
+                <CatalogSelect
                   aria-label="Mes del calendario"
-                  data={calendarMonths}
+                  catalogGroup="CALENDAR_MONTHS"
                   value={month.slice(5, 7)}
                   allowDeselect={false}
                   onChange={(value) => {

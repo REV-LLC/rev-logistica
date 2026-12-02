@@ -1,5 +1,7 @@
 'use client';
 
+import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+
 import { useState } from 'react';
 import { Alert, Button, Group, Modal, NumberInput, Select, Stack, Text } from '@mantine/core';
 import { api } from '@/lib/api';
@@ -35,8 +37,8 @@ export default function RentalQuantityBasisModal({ reference, onClose, onSaved }
   return <Modal opened onClose={() => { if (!busy) onClose(); }} title="Base del cobro diario" centered>
     <Stack>
       <Text fw={600}>{reference.name}</Text>
-      <Select label="Calcular el alquiler por" value={basis} disabled={busy} allowDeselect={false}
-        data={[{ value: 'UNIT', label: 'Unidad × día' }, { value: 'AREA_M2', label: 'm² × día' }]}
+      <CatalogSelect label="Calcular el alquiler por" value={basis} disabled={busy} allowDeselect={false}
+        catalogGroup="RENTAL_QUANTITY_BASES"
         onChange={value => { if (value === 'UNIT' || value === 'AREA_M2') setBasis(value); }} />
       {basis === 'AREA_M2' && <NumberInput label="Área por pieza (m²)" description="Ancho × alto en metros. Para piezas con varias caras, utiliza el área total acordada."
         value={area} onChange={setArea} min={0} max={9999999999} decimalScale={6} allowNegative={false} disabled={busy} />}
