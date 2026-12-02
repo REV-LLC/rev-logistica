@@ -1099,7 +1099,7 @@ model NotificationDelivery {
   occurrenceKey     String
   channel           NotificationChannel
   status            NotificationDeliveryStatus @default(PENDING)
-  providerMessageId String?                    @unique
+  providerMessageId String?
   sentAt            DateTime?
   deliveredAt       DateTime?
   readAt            DateTime?
@@ -1112,6 +1112,7 @@ model NotificationDelivery {
 
   @@unique([topicId, userId, occurrenceKey, channel])
   @@index([userId, status])
+  @@index([providerMessageId])
 }
 
 model Task {

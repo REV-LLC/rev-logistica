@@ -85,7 +85,7 @@ describe('WhatsappWebhookService', () => {
     ).resolves.toEqual({ received: true, processed: 1 });
 
     expect(prisma.notificationDelivery.updateMany).toHaveBeenCalledWith({
-      where: { providerMessageId: 'wamid.failed' },
+      where: { providerMessageId: 'wamid.failed', status: {notIn: ['DELIVERED','READ']} },
       data: {
         status: NotificationDeliveryStatus.FAILED,
         error: 'Meta 131026: Message undeliverable',
