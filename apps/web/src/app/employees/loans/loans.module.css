@@ -1,0 +1,6 @@
+/* Keep scrolling rows behind an opaque surface, above the global glass table styles. */
+.summaryCard .summaryTable thead,
+.summaryCard .summaryTable thead th {
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+}

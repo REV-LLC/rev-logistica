@@ -1,12 +1,12 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
-import { ActionIcon, Alert, Button, Container, Group, Loader, Modal, NumberInput, Paper, SegmentedControl, Stack, Table, Text, Textarea, TextInput, Title, Tooltip, UnstyledButton } from '@mantine/core';
-import { IconArrowLeft, IconPencil, IconPlus } from '@tabler/icons-react';
+import { ActionIcon, Alert, Button, Container, Group, Loader, Modal, NumberInput, Paper, SegmentedControl, Stack, Table, Text, Textarea, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
+import { IconPencil, IconPlus } from '@tabler/icons-react';
 import { api } from '@/lib/api';
 import FormGrid from '@/components/FormGrid';
 import EmployeePhotoControl from '@/components/EmployeePhotoControl';
+import EmployeeLoansPageHeader from '@/components/EmployeeLoansPageHeader';
 import LoanDescriptionModal from './LoanDescriptionModal';
 import type { LoanAccount as Account, LoanEntry as Entry } from './loan-types';
 import styles from './loans.module.css';
@@ -70,8 +70,7 @@ export default function EmployeeLoansPanel({ employeeId, embedded = false, selfS
     finally { submitting.current = false; setSaving(false); }
   }
   return <Container size="md" fluid={embedded} p={embedded ? 0 : undefined} py={embedded ? 0 : 'xl'}><Stack gap="lg">
-    {!embedded ? <Button component={Link} href="/employees" variant="subtle" leftSection={<IconArrowLeft size={16} />} w="fit-content">Empleados</Button> : null}
-    {!embedded ? <div data-page-heading-glass><Title order={1}>Préstamos y deudas</Title></div> : null}
+    {!embedded ? <EmployeeLoansPageHeader title="Préstamos y deudas" /> : null}
     {loading ? <Loader aria-label="Cargando tarjeta" /> : null}
     {error ? <Alert color="red">{error}<Button variant="subtle" onClick={() => void load()}>Reintentar</Button></Alert> : null}
     {account ? <Paper radius="md" className={styles.card}>

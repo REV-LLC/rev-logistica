@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Alert, Button, Container, Group, Loader, Paper, Stack, Table, Text, Title } from '@mantine/core';
-import { IconArrowLeft, IconArrowRight } from '@tabler/icons-react';
+import { Alert, Button, Container, Loader, Paper, Stack, Table, Text } from '@mantine/core';
+import { IconArrowRight } from '@tabler/icons-react';
+import EmployeeLoansPageHeader from '@/components/EmployeeLoansPageHeader';
 import { api } from '@/lib/api';
+import styles from './loans.module.css';
 
 type LoanSummary = {
   id: string;
@@ -38,13 +40,12 @@ export default function EmployeeLoansPage() {
   }, [attempt]);
 
   return <Container size="xl" py="xl"><Stack gap="lg">
-    <Group><Button component={Link} href="/employees" variant="subtle" leftSection={<IconArrowLeft size={16} />}>Empleados</Button></Group>
-    <div data-page-heading-glass><Title order={1}>Préstamos de empleados</Title><Text c="dimmed">Consulta los saldos y abre la tarjeta de cada empleado para ver sus movimientos.</Text></div>
+    <EmployeeLoansPageHeader title="Préstamos de empleados" description="Consulta los saldos y abre la tarjeta de cada empleado para ver sus movimientos." />
     {loading ? <Loader aria-label="Cargando préstamos" /> : error ? <Alert color="red" title="No se pudo cargar la información">
       <Stack gap="sm"><Text>{error}</Text><Button variant="light" onClick={() => setAttempt(value => value + 1)}>Reintentar</Button></Stack>
-    </Alert> : <Paper withBorder radius="md" style={{ overflow: 'hidden' }}>
+    </Alert> : <Paper withBorder radius="md" className={styles.summaryCard} style={{ overflow: 'hidden' }}>
       <div role="region" aria-label="Préstamos de todos los empleados" tabIndex={0} style={{ overflow: 'auto', maxHeight: '70dvh' }}>
-        <Table stickyHeader stickyHeaderOffset={0} highlightOnHover verticalSpacing="md" horizontalSpacing="md" miw={900}>
+        <Table className={styles.summaryTable} stickyHeader stickyHeaderOffset={0} highlightOnHover verticalSpacing="md" horizontalSpacing="md" miw={900}>
           <Table.Caption>Los cargos aumentan la deuda y los abonos la reducen. Último pago muestra el abono con la fecha más reciente.</Table.Caption>
           <Table.Thead><Table.Tr>
             <Table.Th>Empleado</Table.Th><Table.Th>Cédula</Table.Th><Table.Th ta="right">Valor inicial</Table.Th>
