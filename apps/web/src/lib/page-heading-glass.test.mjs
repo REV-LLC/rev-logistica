@@ -23,13 +23,13 @@ test('page heading glass is opt-in, dark-screen-only and uses the approved round
 test('shared and standalone page headings opt in without changing document or public layouts', () => {
   for (const path of [
     'components/dashboard/PageHeaderCard.tsx',
+    'components/EmployeeLoansPageHeader.tsx',
     'components/EmployeeProfile.tsx',
     'components/WarehouseInventoryPageClient.tsx',
     'app/page.tsx',
     'app/employees/page.tsx',
     'app/employees/activities/EmployeeActivitiesPanel.tsx',
     'app/employees/payroll/EmployeePayrollPanel.tsx',
-    'app/employees/loans/page.tsx',
     'app/employees/whatsapp-reports/page.tsx',
     'app/billing/annexes/page.tsx',
     'app/billing/annexes/consolidado/page.tsx',
