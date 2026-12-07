@@ -1,6 +1,6 @@
 "use client";
 
-import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+import { CatalogSelect } from "@/components/catalog/CatalogSelect";
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -22,8 +22,8 @@ import {
   attendanceDate,
   siteLabel,
   statusLabels,
-  reasonLabels,
 } from "@/lib/attendance";
+import AttendancePunchReasons from "./AttendancePunchReasons";
 import AttendanceLocationMap from "./AttendanceLocationMap";
 import AttendanceEvidencePhoto from "./AttendanceEvidencePhoto";
 
@@ -202,13 +202,10 @@ export default function AttendancePunchReview() {
                   ? ` · Distancia: ${Math.round(punch.distanceMeters)} m`
                   : ""}
               </Text>
-              {punch.reasons.length ? (
-                <Text size="sm" c="dimmed">
-                  {punch.reasons
-                    .map((reason) => reasonLabels[reason] ?? reason)
-                    .join(" · ")}
-                </Text>
-              ) : null}
+              <AttendancePunchReasons
+                status={punch.status}
+                reasons={punch.reasons}
+              />
               {punch.reviewNote ? (
                 <Text size="sm">Revisión: {punch.reviewNote}</Text>
               ) : null}
@@ -276,6 +273,10 @@ export default function AttendancePunchReview() {
             <AttendanceEvidencePhoto
               punchId={selected.id}
               label="Selfie de la marcación"
+            />
+            <AttendancePunchReasons
+              status={selected.status}
+              reasons={selected.reasons}
             />
             {reviewing ? (
               <>
