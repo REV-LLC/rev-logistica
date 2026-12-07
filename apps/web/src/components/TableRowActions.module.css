@@ -1,0 +1,27 @@
+.action {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 8px;
+}
+.action[data-active="true"] {
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
+}
+@media (max-width: 61.99em) {
+  .action {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+.action[data-density="compact"] {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+}

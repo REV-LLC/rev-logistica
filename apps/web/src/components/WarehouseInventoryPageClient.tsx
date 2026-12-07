@@ -27,26 +27,13 @@ import {
   Select,
   SimpleGrid,
   Stack,
-  Table,
   Text,
   TextInput,
   ThemeIcon,
   Title,
 } from '@mantine/core';
-import {
-  IconArrowLeft,
-  IconBuildingWarehouse,
-  IconChevronRight,
-  IconEdit,
-  IconFilter,
-  IconPhoto,
-  IconPlus,
-  IconRefresh,
-  IconSearch,
-  IconTrash,
-  IconUpload,
-  IconX,
-} from '@tabler/icons-react';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
+import { IconArrowLeft, IconBuildingWarehouse, IconEdit, IconFilter, IconPhoto, IconPlus, IconRefresh, IconSearch, IconTrash, IconUpload, IconX } from '@tabler/icons-react';
 import { setToken } from '@/lib/auth';
 import OwnerCreateModal, {
   buildOwnerNitOrId,
@@ -970,6 +957,11 @@ export default function WarehouseInventoryPageClient({
     : inventoryView === 'BULK' ? totalBulkCount : (data?.serial.length ?? 0);
   const inventoryItemLabel = isProviderDetail ? 'referencias y equipos' : inventoryView === 'BULK' ? 'referencias' : 'equipos';
 
+  const renderWarehouseActions = (warehouse: Warehouse) => <TableRowActions actions={[
+    { key: 'edit', kind: 'edit', label: `Editar ${warehouse.name}`, onClick: () => openEdit(warehouse) },
+    { key: 'view', kind: 'view', label: `Ver inventario de ${warehouse.name}`, onClick: () => openWarehouseDetail(warehouse.id) },
+  ]} />;
+
   const warehouseCards = useMemo(
     () =>
       warehouses.map((warehouse) => {
@@ -1396,35 +1388,16 @@ export default function WarehouseInventoryPageClient({
                             </Badge>
                           </Table.Td>
                           <Table.Td>
-                            <Group justify="flex-end" gap="sm" wrap="nowrap">
-                              <TableRowActions
-                                actions={[
-                                  {
-                                    key: 'edit',
-                                    label: `Editar ${warehouse.name}`,
-                                    icon: <IconEdit size={16} />,
-                                    onClick: () => openEdit(warehouse),
-                                  },
-                                ]}
-                              />
-                              <Button
-                                variant="subtle"
-                                size="compact-sm"
-                                rightSection={<IconChevronRight size={15} />}
-                                onClick={() => openWarehouseDetail(warehouse.id)}
-                              >
-                                Ver inventario
-                              </Button>
-                            </Group>
+                            {renderWarehouseActions(warehouse)}
                           </Table.Td>
                         </Table.Tr>
                       ))}
                     </Table.Tbody>
                   </Table>
 
-                  <Box hiddenFrom="sm" className={classes.mobileList}>
+                  <Box hiddenFrom="sm">
                     {filteredWarehouseCards.map((warehouse) => (
-                      <div key={warehouse.id} className={classes.mobileRow}>
+                      <Table.MobileRow key={warehouse.id} className={classes.mobileRow}>
                         <Group gap="sm" wrap="nowrap" className={classes.mobileIdentity}>
                           <WarehouseIdentityMark
                             logoUrl={warehouse.ownerLogoUrl}
@@ -1448,25 +1421,8 @@ export default function WarehouseInventoryPageClient({
                             </Text>
                           </div>
                         </Group>
-                        <Group gap={4} wrap="nowrap">
-                          <ActionIcon
-                            variant="subtle"
-                            color="gray"
-                            aria-label={`Editar ${warehouse.name}`}
-                            onClick={() => openEdit(warehouse)}
-                          >
-                            <IconEdit size={17} />
-                          </ActionIcon>
-                          <ActionIcon
-                            variant="subtle"
-                            color="blue"
-                            aria-label={`Ver inventario de ${warehouse.name}`}
-                            onClick={() => openWarehouseDetail(warehouse.id)}
-                          >
-                            <IconChevronRight size={18} />
-                          </ActionIcon>
-                        </Group>
-                      </div>
+                        {renderWarehouseActions(warehouse)}
+                      </Table.MobileRow>
                     ))}
                   </Box>
 

@@ -12,12 +12,12 @@ import {
   Paper,
   ScrollArea,
   Stack,
-  Table,
   Tabs,
   Text,
   TextInput,
   UnstyledButton,
 } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconCheck, IconChevronLeft, IconPackage, IconSearch } from '@tabler/icons-react';
 import type { SerialAssetCardItem } from '@/components/SerialAssetCard';

@@ -6,13 +6,7 @@
   max-height: clamp(180px, calc(100dvh - 300px), 900px);
   max-width: 100%;
   font-size: 12px;
-  --rdg-color-scheme: dark;
-  --rdg-color: #f1f5f9;
-  --rdg-background-color: #293136;
-  --rdg-row-hover-background-color: #354149;
   --rdg-row-selected-background-color: #314f66;
-  --rdg-header-background-color: #323e46;
-  --rdg-border-color: rgba(255, 255, 255, .14);
   --rdg-selection-color: #1971c2;
 }
 .editable {

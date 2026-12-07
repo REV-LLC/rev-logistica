@@ -1,9 +1,11 @@
 'use client';
 
+import TableRowActions from '@/components/TableRowActions';
 import AppImage from '@/components/AppImage';
 import { useEffect, useState } from 'react';
-import { ActionIcon, Alert, Badge, Group, Modal, Paper, Stack, Table, Text } from '@mantine/core';
-import { IconPhoto } from '@tabler/icons-react';
+import { Alert, Badge, Group, Modal, Paper, Stack, Text } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
+
 import { apiBlob, ApiError } from '@/lib/api';
 import type { MaintenanceReading } from '@/lib/maintenance-types';
 
@@ -54,15 +56,10 @@ function EvidenceAction({
   }
 
   return (
-    <ActionIcon
-      variant="light"
-      color="blue"
-      aria-label={`Ver evidencia de ${formatDate(reading.recordedAt)}`}
-      loading={loading}
-      onClick={() => onOpen(reading)}
-    >
-      <IconPhoto size={17} />
-    </ActionIcon>
+    <TableRowActions actions={[{
+      key: 'view', kind: 'view', label: `Ver evidencia de ${formatDate(reading.recordedAt)}`,
+      loading, onClick: () => onOpen(reading),
+    }]} />
   );
 }
 
@@ -163,7 +160,7 @@ export default function HourReadingHistory({ readings, showReportedHours = false
 
       <Stack hiddenFrom="sm" gap="xs">
         {readings.map((reading) => (
-          <Paper key={reading.id} withBorder radius="md" p="sm">
+          <Table.MobileRow key={reading.id} withBorder radius="md" p="sm">
             <Stack gap="xs">
               <Group justify="space-between" align="center" gap="xs">
                 <Text size="sm" fw={600}>{formatDate(reading.recordedAt)}</Text>
@@ -190,7 +187,7 @@ export default function HourReadingHistory({ readings, showReportedHours = false
                 />
               </Group>
             </Stack>
-          </Paper>
+          </Table.MobileRow>
         ))}
       </Stack>
 

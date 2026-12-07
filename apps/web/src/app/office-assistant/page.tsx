@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Accordion, Alert, Badge, Button, Container, Group, Loader, Paper,
-  ScrollArea, SimpleGrid, Stack, Table, Text, Textarea, ThemeIcon, Title,
+  ScrollArea, SimpleGrid, Stack, Text, Textarea, ThemeIcon, Title,
 } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
 import { IconArrowUp, IconDatabase, IconDownload, IconMessageCircle, IconPlus, IconShieldCheck } from '@tabler/icons-react';
 import { api } from '@/lib/api';
 import { columnLabel, displayOfficeValue } from '@/lib/office-report';

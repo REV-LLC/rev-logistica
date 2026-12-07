@@ -1,5 +1,6 @@
 "use client";
 
+import TableRowActions from '@/components/TableRowActions';
 import {
   Alert,
   Badge,
@@ -12,11 +13,11 @@ import {
   Select,
   Stack,
   Switch,
-  Table,
   Text,
   TextInput,
   Title,
-} from "@mantine/core";
+} from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
@@ -190,10 +191,7 @@ export default function WarehouseTabletsSettings() {
                         </Badge>
                       </Table.Td>
                       <Table.Td>
-                        <Button
-                          variant="light"
-                          size="xs"
-                          onClick={() => {
+                        <TableRowActions actions={[{ key: 'edit', kind: 'edit', label: "Editar perfil", onClick: () => {
                             setError(null);
                             setDraft({
                               id: account.id,
@@ -202,10 +200,7 @@ export default function WarehouseTabletsSettings() {
                               warehouseId: account.warehouseId ?? '',
                               active: account.active,
                             });
-                          }}
-                        >
-                          Editar perfil
-                        </Button>
+                          } }]} />
                       </Table.Td>
                     </Table.Tr>
                   ))}
@@ -240,17 +235,11 @@ export default function WarehouseTabletsSettings() {
                       {employee.pinConfigured ? "Configurado" : "Sin PIN"}
                     </Table.Td>
                     <Table.Td>
-                      <Button
-                        size="xs"
-                        variant="light"
-                        onClick={() => {
+                      <TableRowActions actions={[{ key: 'pin', kind: 'lock', label: employee.pinConfigured ? "Cambiar PIN" : "Asignar PIN", onClick: () => {
                           setError(null);
                           setPin("");
                           setPinEmployee(employee);
-                        }}
-                      >
-                        {employee.pinConfigured ? "Cambiar PIN" : "Asignar PIN"}
-                      </Button>
+                        } }]} />
                     </Table.Td>
                   </Table.Tr>
                 ))}

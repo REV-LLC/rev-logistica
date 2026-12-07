@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Checkbox, Container, Group, Loader, NumberInput, Paper, ScrollArea, Select, SimpleGrid, Stack, Table, Tabs, Text, TextInput, Textarea, Title } from '@mantine/core';
+import { Alert, Button, Checkbox, Container, Group, Loader, NumberInput, Paper, ScrollArea, Select, SimpleGrid, Stack, Tabs, Text, TextInput, Textarea, Title } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
 import { IconBuildingWarehouse, IconGasStation, IconTool, IconTruck } from '@tabler/icons-react';
 import { ApiError, api } from '@/lib/api';
 import { getSerialDisplayName } from '@/lib/serial-assets';

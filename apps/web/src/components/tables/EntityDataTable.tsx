@@ -9,13 +9,14 @@ import {
   Select,
   SimpleGrid,
   Stack,
-  Table,
   Text,
   ThemeIcon,
   UnstyledButton,
 } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
 import { IconArrowsSort, IconChevronDown, IconChevronUp, IconInbox } from '@tabler/icons-react';
 import TableRowActions from '@/components/TableRowActions';
+import tableStyles from './EntityTable.module.css';
 import type {
   DataTableColumn,
   DataTableEmptyState,
@@ -127,9 +128,9 @@ export default function EntityDataTable<T>({
 
   return (
     <>
-      <Stack hiddenFrom="md" gap="sm">
+      <Stack hiddenFrom="md" gap={0} className={tableStyles.mobileRows}>
         {!loading && rows.map((row) => (
-          <Paper key={getRowId(row)} withBorder radius="lg" p="md">
+          <Table.MobileRow key={getRowId(row)}>
             <Stack gap="md">
               {primaryMobileColumns.map((column) => (
                 <Fragment key={column.id}>{column.cell(row)}</Fragment>
@@ -149,7 +150,7 @@ export default function EntityDataTable<T>({
               {actions ? <TableRowActions actions={actions(row)} /> : null}
               {renderExpandedRow && isRowExpanded?.(row) ? renderExpandedRow(row) : null}
             </Stack>
-          </Paper>
+          </Table.MobileRow>
         ))}
         {!loading && rows.length === 0 ? <Paper radius="lg" p="md" bg="gray.0">{emptyContent}</Paper> : null}
         {loading ? <Paper radius="lg" p="md" bg="gray.0"><Text c="dimmed" ta="center">Cargando...</Text></Paper> : null}

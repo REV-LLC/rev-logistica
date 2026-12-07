@@ -1,8 +1,10 @@
 'use client';
 
+import TableRowActions from '@/components/TableRowActions';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { ActionIcon, Alert, Button, Container, Group, Loader, Modal, NumberInput, Paper, SegmentedControl, Stack, Table, Text, Textarea, TextInput, Tooltip, UnstyledButton } from '@mantine/core';
-import { IconPencil, IconPlus } from '@tabler/icons-react';
+import { Alert, Button, Container, Group, Loader, Modal, NumberInput, Paper, SegmentedControl, Stack, Text, Textarea, TextInput, UnstyledButton } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
+import { IconPlus } from '@tabler/icons-react';
 import { api } from '@/lib/api';
 import FormGrid from '@/components/FormGrid';
 import EmployeePhotoControl from '@/components/EmployeePhotoControl';
@@ -97,9 +99,11 @@ export default function EmployeeLoansPanel({ employeeId, embedded = false, selfS
                 <Text component="span" size="sm" fw={500} className={styles.description}>{entry.detail}</Text>
                 <Text component="span" size="xs" c="dimmed" className={styles.entryType}>{entryLabel(entry.type)}</Text>
               </UnstyledButton>
-              {!selfService ? <Tooltip label="Editar descripción" withArrow><ActionIcon variant="subtle" color="gray" size="md" className={styles.editAction}
-                aria-label={`Editar descripción del ${entry.type === 'OPENING' ? 'saldo inicial' : entry.type === 'PAYMENT' ? 'abono' : 'cargo'} del ${dateLabel(entry.date)} por ${money(entry.amount)}`}
-                onClick={() => setEditingEntry(entry)}><IconPencil size={17} /></ActionIcon></Tooltip> : null}
+              {!selfService ? <TableRowActions actions={[{
+                key: 'edit', kind: 'edit',
+                label: `Editar descripción del ${entry.type === 'OPENING' ? 'saldo inicial' : entry.type === 'PAYMENT' ? 'abono' : 'cargo'} del ${dateLabel(entry.date)} por ${money(entry.amount)}`,
+                title: 'Editar descripción', onClick: () => setEditingEntry(entry),
+              }]} /> : null}
             </Group>
           </Table.Td>
           <Table.Td ta="right" className={styles.amountCell} c={presentation.color}>{presentation.sign} {money(entry.amount)}</Table.Td>
@@ -111,7 +115,7 @@ export default function EmployeeLoansPanel({ employeeId, embedded = false, selfS
               <Text size="sm" fw={600} c={presentation.color} className={styles.detailAmount}>{presentation.sign} {money(entry.amount)}</Text>
             </Group>
             <Text size="sm" className={styles.fullDescription}>{entry.detail}</Text>
-            {!selfService ? <Button variant="subtle" size="compact-sm" w="fit-content" onClick={() => setEditingEntry(entry)}>Editar descripción</Button> : null}
+            {!selfService ? <TableRowActions justify="flex-start" actions={[{ key: 'edit', kind: 'edit', label: 'Editar descripción', onClick: () => setEditingEntry(entry) }]} /> : null}
           </section>
         </Table.Td></Table.Tr> : null}
         </Fragment>; })}

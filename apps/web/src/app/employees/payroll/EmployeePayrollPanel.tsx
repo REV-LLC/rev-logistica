@@ -90,8 +90,8 @@ export default function EmployeePayrollPanel({ employeeId, embedded = false }: {
       {row.preview.blockingReasons.length ? <Alert color="orange" title="Pendiente antes de emitir">{row.preview.blockingReasons.map(reason => <Text size="sm" key={reason}>{reason}</Text>)}</Alert> : null}
       {row.preview.warnings?.length ? <Alert color="orange" title="Advertencia">{row.preview.warnings.map(warning => <Text size="sm" key={warning}>{warning}</Text>)}</Alert> : null}
     </Stack>) : period && data ? <div className={styles.table}><EntityDataTable rows={table.rows} columns={columns} getRowId={row => row.id} tableMinWidth={1520} sort={table.sort} onSortChange={table.onSortChange} pagination={table.pagination} onPageSizeChange={table.onPageSizeChange} emptyState={{ title: 'No hay empleados para mostrar', description: 'Revisa la búsqueda o crea un empleado en el directorio.' }} actions={row => [
-      { key: 'print', label: `Imprimir nómina de ${employeeName(row)}`, icon: <IconPrinter size={16} />, onClick: () => setReceiptEmployee(row), color: 'blue', disabled: !canEditPayroll && !row.receipts.length },
-      ...(canEditPayroll ? [{ key: 'edit', label: `Modificar salario de ${employeeName(row)}`, icon: <IconPencil size={16} />, onClick: () => setSalaryEmployee(row) }] : []),
+      { key: 'print', label: `Imprimir nómina de ${employeeName(row)}`, kind: 'print' as const, onClick: () => setReceiptEmployee(row), disabled: !canEditPayroll && !row.receipts.length },
+      ...(canEditPayroll ? [{ key: 'edit', label: `Modificar salario de ${employeeName(row)}`, kind: 'edit' as const, onClick: () => setSalaryEmployee(row) }] : []),
     ]} /></div> : null}
     </Stack></section>
     {canEditPayroll && salaryEmployee && data && period ? <SalaryModal key={`${salaryEmployee.id}:${period.from}`} employee={salaryEmployee} date={period.from} policy={data.policy} onClose={() => setSalaryEmployee(null)} onSaved={() => { setSalaryEmployee(null); setAttempt(value => value + 1); }} /> : null}

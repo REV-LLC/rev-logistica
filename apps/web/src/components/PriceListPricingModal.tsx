@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Group, Loader, Modal, NumberInput, Stack, Table, Tabs, Text, Textarea } from '@mantine/core';
+import { Alert, Button, Group, Loader, Modal, NumberInput, Stack, Tabs, Text, Textarea } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
 import { IconHistory, IconPencil, IconDeviceFloppy } from '@tabler/icons-react';
 import { api } from '@/lib/api';
 

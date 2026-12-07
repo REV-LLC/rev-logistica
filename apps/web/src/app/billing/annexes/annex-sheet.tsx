@@ -1,5 +1,6 @@
 "use client";
 
+import { TableActionButton } from '@/components/TableRowActions';
 import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import { openDatePicker } from "@/lib/date-picker";
 import glassStyles from "./annex-glass.module.css";
@@ -7,32 +8,9 @@ import AnnexChargeEditor from "./annex-charge-editor";
 import { isDailyAnnex } from "@/lib/annex-daily-scope";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import {
-  IconClipboardText,
-  IconSettings,
-  IconMaximize,
-  IconMinimize,
-  IconChevronUp,
-  IconChevronDown,
-} from "@tabler/icons-react";
+import { IconChevronUp, IconChevronDown } from '@tabler/icons-react';
 import DataGrid, { textEditor, type Column } from "react-data-grid";
-import {
-  Alert,
-  Checkbox,
-  ActionIcon,
-  Button,
-  Group,
-  Paper,
-  Modal,
-  NumberInput,
-  Select,
-  Stack,
-  Tabs,
-  Text,
-  TextInput,
-  Title,
-  Tooltip,
-} from "@mantine/core";
+import { Alert, Checkbox, Button, Group, Paper, Modal, NumberInput, Select, Stack, Tabs, Text, TextInput, Title, Tooltip } from '@mantine/core';
 import {
   manualSheetRows,
   applySheetChanges,
@@ -49,6 +27,7 @@ import type { AdditionalCharge, AnnexInput, Result } from "./types";
 import WorksiteRateEditor from "./worksite-rate-editor";
 import "react-data-grid/lib/styles.css";
 import styles from "./annex-sheet.module.css";
+import tableStyles from "@/components/tables/EntityTable.module.css";
 
 function CellText({ text }: { text: string }) {
   return (
@@ -258,15 +237,11 @@ export default function AnnexSheet({
     rateRental.pricing.basePrice);
   const minimumControl = (row: SheetRow) => (
     <Tooltip label="Configurar cobro del equipo" withinPortal>
-      <ActionIcon
-        size={22}
-        p={1}
-        variant="light"
-        disabled={
+      <TableActionButton kind={'settings'} label={`Configurar cobro del equipo: ${row.label}`} density="compact" tooltip={false}
+disabled={
           busy || !editing || row.included || row.status === "Revisar modalidad"
         }
-        aria-label={`Configurar cobro del equipo: ${row.label}`}
-        onClick={() => {
+onClick={() => {
           setMachine({
             assetId: row.assetId ?? row.skuId!,
             label: row.label,
@@ -295,10 +270,7 @@ export default function AnnexSheet({
           setCutReports(structuredClone(cutting?.reports ?? []));
           setRememberMinimum(false);
           setMinimumError(null);
-        }}
-      >
-        <IconSettings size={18} stroke={1.8} />
-      </ActionIcon>
+        }} />
     </Tooltip>
   );
   const columns: Column<SheetRow>[] = [
@@ -544,16 +516,9 @@ export default function AnnexSheet({
                 </Stack>
               }
             >
-              <ActionIcon
-                size={22}
-                p={1}
-                variant="filled"
-                disabled={busy}
-                aria-label={`Registrar / revisar reporte: ${row.label} ${row.from}`}
-                onClick={() => onReport(row.index)}
-              >
-                <IconClipboardText size={18} stroke={1.8} />
-              </ActionIcon>
+              <TableActionButton kind={'report'} label={`Registrar / revisar reporte: ${row.label} ${row.from}`} density="compact" tooltip={false}
+disabled={busy}
+onClick={() => onReport(row.index)} />
             </Tooltip>
           ) : null}
         </Group>
@@ -592,7 +557,7 @@ export default function AnnexSheet({
       renderCell: (props) => {
         const { row } = props;
         if (row.manualType) {
-          if (column.key === 'label') return <Group gap={4} wrap="nowrap"><CellText text={row.label} />{editing && <Button size="compact-xs" variant="subtle" disabled={busy} onClick={() => setCharge({...input.additionalCharges![row.index]})}>Editar</Button>}</Group>;
+          if (column.key === 'label') return <Group gap={4} wrap="nowrap"><CellText text={row.label} />{editing && <TableActionButton kind="edit" label="Editar cargo" density="compact" disabled={busy} onClick={() => setCharge({...input.additionalCharges![row.index]})} />}</Group>;
           if (column.key === 'documents') return <CellText text={row.reference} />;
           if (['from', 'to', 'days', 'discountPercent'].includes(column.key)) return '—';
           if (['basePrice', 'effectivePrice', 'net'].includes(column.key)) return money(String(row[column.key as 'basePrice' | 'net' | 'effectivePrice']));
@@ -712,22 +677,11 @@ export default function AnnexSheet({
             }
             withinPortal
           >
-            <ActionIcon
-              size={28}
-              p={2}
-              variant="light"
-              style={{ marginLeft: "auto", flexShrink: 0 }}
-              aria-label={
+            <TableActionButton kind={expanded ? 'minimize' : 'maximize'} label={
                 expanded ? "Salir de pantalla completa" : "Pantalla completa"
-              }
-              onClick={() => setExpanded(!expanded)}
-            >
-              {expanded ? (
-                <IconMinimize size={20} />
-              ) : (
-                <IconMaximize size={20} />
-              )}
-            </ActionIcon>
+              } density="compact" tooltip={false}
+style={{ marginLeft: "auto", flexShrink: 0 }}
+onClick={() => setExpanded(!expanded)} />
           </Tooltip>
         </Group>
         <Text size="xs" c="dimmed">
@@ -815,7 +769,7 @@ export default function AnnexSheet({
           }}
         >
           <DataGrid
-            className={`rdg-dark ${styles.grid}`}
+            className={`rdg-dark ${styles.grid} ${tableStyles.editableGrid}`}
             style={{
               height: expanded
                 ? undefined
@@ -972,18 +926,13 @@ export default function AnnexSheet({
                       );
                     }}
                   />
-                  <ActionIcon
-                    aria-label="Eliminar reporte de medición"
-                    disabled={report.date < input.period.from}
-                    variant="subtle"
-                    onClick={() =>
+                  <TableActionButton kind={'remove'} label="Eliminar reporte de medición" density="compact" tooltip={false}
+disabled={report.date < input.period.from}
+onClick={() =>
                       setCutReports((rows) =>
                         rows.filter((_, i) => i !== index),
                       )
-                    }
-                  >
-                    ×
-                  </ActionIcon>
+                    } />
                 </Group>
               ))}
               <Button

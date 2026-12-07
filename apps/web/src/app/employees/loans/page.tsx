@@ -1,9 +1,11 @@
 'use client';
 
+import TableRowActions from '@/components/TableRowActions';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Alert, Button, Container, Loader, Paper, Stack, Table, Text } from '@mantine/core';
-import { IconArrowRight } from '@tabler/icons-react';
+
+import { Alert, Button, Container, Loader, Paper, Stack, Text } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
+
 import EmployeeLoansPageHeader from '@/components/EmployeeLoansPageHeader';
 import { api } from '@/lib/api';
 import styles from './loans.module.css';
@@ -59,7 +61,7 @@ export default function EmployeeLoansPage() {
             <Table.Td ta="right" style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{row.opening === null ? <Text size="sm" c="dimmed">Sin registrar</Text> : money(row.opening)}</Table.Td>
             <Table.Td ta="right" fw={700} style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{money(row.balance)}</Table.Td>
             <Table.Td>{row.lastPayment ? <><Text size="sm" fw={500} style={{ whiteSpace: 'nowrap' }}>{money(row.lastPayment.amount)}</Text><Text size="xs" c="dimmed">{dateLabel(row.lastPayment.date)}</Text></> : <Text size="sm" c="dimmed">Sin pagos</Text>}</Table.Td>
-            <Table.Td><Button component={Link} href={`/employees/${row.id}/loans`} size="xs" variant="light" rightSection={<IconArrowRight size={14} />} aria-label={`Abrir préstamos de ${row.name} ${row.lastName}`}>Abrir</Button></Table.Td>
+            <Table.Td><TableRowActions actions={[{ key: 'view', kind: 'view', label: `Abrir préstamos de ${row.name} ${row.lastName}`, href: `/employees/${row.id}/loans` }]} /></Table.Td>
           </Table.Tr>)}</Table.Tbody>
         </Table>
         {!rows.length ? <Text c="dimmed" ta="center" p="xl">No hay empleados registrados.</Text> : null}

@@ -22,16 +22,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import {
-  IconBuildingWarehouse,
-  IconEye,
-  IconMail,
-  IconPencil,
-  IconPhone,
-  IconPlus,
-  IconSearch,
-  IconUpload,
-} from '@tabler/icons-react';
+import { IconBuildingWarehouse, IconMail, IconPencil, IconPhone, IconPlus, IconSearch, IconUpload } from '@tabler/icons-react';
 import EmployeePageBackground from '@/components/EmployeePageBackground';
 import StatCard from '@/components/dashboard/StatCard';
 import DataTableToolbar from '@/components/tables/DataTableToolbar';
@@ -384,15 +375,13 @@ export default function ProvidersPage() {
                 {
                   key: 'view',
                   label: `Ver ${provider.name}`,
-                  icon: <IconEye size={16} />,
-                  color: 'blue',
+                  kind: 'view' as const,
                   onClick: () => setDetailsProvider(provider),
                 },
                 {
                   key: 'edit',
                   label: `Editar ${provider.name}`,
-                  icon: <IconPencil size={16} />,
-                  color: 'yellow',
+                  kind: 'edit' as const,
                   onClick: () => openEdit(provider),
                 },
               ]}
