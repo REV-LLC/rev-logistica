@@ -7,6 +7,7 @@ import CollectionLoading from '@/components/CollectionLoading';
 import AppImage from '@/components/AppImage';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { replaceInventoryLocation } from '@/lib/inventory-location';
 import InventoryDisplay from '@/components/InventoryDisplay';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -321,26 +322,11 @@ export default function WarehouseInventoryPageClient({
 
   const setInventorySearch = (value: string) => {
     setInventorySearchState(value);
-    const nextParams = new URLSearchParams(window.location.search);
-    if (value) {
-      nextParams.set('q', value);
-    } else {
-      nextParams.delete('q');
-    }
-    const query = nextParams.toString();
-    window.history.replaceState(
-      window.history.state,
-      '',
-      `${window.location.pathname}${query ? `?${query}` : ''}`,
-    );
+    replaceInventoryLocation({ q: value || null });
   };
 
   const setProviderView = (view: 'CATALOG' | 'AVAILABLE') => {
-    const nextParams = new URLSearchParams(window.location.search);
-    if (view === 'AVAILABLE') nextParams.set('providerView', 'available');
-    else nextParams.delete('providerView');
-    const query = nextParams.toString();
-    router.replace(`${window.location.pathname}${query ? `?${query}` : ''}`, { scroll: false });
+    replaceInventoryLocation({ providerView: view === 'AVAILABLE' ? 'available' : null });
   };
 
   const ownerOptions = useMemo(() => {
@@ -1140,9 +1126,7 @@ export default function WarehouseInventoryPageClient({
             value={inventoryView}
             data={[{ value: 'BULK', label: 'Bulk' }, { value: 'SERIAL', label: 'Serial' }]}
             onChange={(view) => {
-              const params = new URLSearchParams(searchParams.toString());
-              params.set('view', view.toLowerCase());
-              router.replace(`/inventory/warehouse?${params.toString()}`, { scroll: false });
+              replaceInventoryLocation({ view: view === 'SERIAL' ? 'serial' : 'bulk' });
             }}
           />
         </Group>
