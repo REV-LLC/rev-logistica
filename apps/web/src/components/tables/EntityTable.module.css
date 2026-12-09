@@ -1,0 +1,60 @@
+.table,
+.editableGrid,
+.mobileRows,
+.mobileRow {
+  --rev-table-border: rgb(255 255 255 / 12%);
+  --rev-table-hover: rgb(255 255 255 / 3%);
+}
+
+.table {
+  --table-border-color: var(--rev-table-border);
+  --table-hover-color: var(--rev-table-hover);
+  width: 100%;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.table > thead > tr > th {
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: none;
+  line-height: 1.4;
+  color: var(--ui-color-title, inherit);
+}
+
+.table > thead > tr > th,
+.table > tbody > tr > td,
+.table > tfoot > tr > td {
+  background-color: transparent;
+}
+
+.mobileRow {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--rev-table-border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.mobileRow:last-child {
+  border-bottom: 0;
+}
+.mobileRow:active {
+  background: var(--rev-table-hover);
+}
+
+/* Editable spreadsheet keeps its keyboard model, row heights and selection. */
+.editableGrid {
+  --rdg-color-scheme: dark;
+  --rdg-color: var(--ui-color-body, #f1f5f9);
+  --rdg-background-color: var(--rev-glass-surface, #293136);
+  --rdg-header-background-color: var(--rev-glass-surface, #293136);
+  --rdg-row-hover-background-color: var(--rev-table-hover);
+  --rdg-border-color: var(--rev-table-border);
+}
+
+/* Sticky headers stay opaque as rows scroll beneath them. */
+.table > thead[data-sticky],
+.table > thead[data-sticky] > tr > th {
+  background: var(--rev-glass-overlay, var(--mantine-color-body));
+}

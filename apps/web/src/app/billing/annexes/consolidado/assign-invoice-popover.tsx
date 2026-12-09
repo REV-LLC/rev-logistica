@@ -1,8 +1,9 @@
 "use client";
 
+import { TableActionButton } from '@/components/TableRowActions';
 import { useEffect, useState } from "react";
 import { Alert, Button, Group, Popover, Stack, Text } from "@mantine/core";
-import { IconReceipt } from "@tabler/icons-react";
+
 import { api, ApiError } from "@/lib/api";
 import { shortDate } from "@/lib/annex-billing-overview";
 import { InvoiceNumberFields } from "../invoice-number-fields";
@@ -104,14 +105,8 @@ export default function AssignInvoicePopover({
       returnFocus
     >
       <Popover.Target>
-        <Button
-          size="xs"
-          variant="light"
-          leftSection={<IconReceipt size={15} />}
-          onClick={() => (opened ? !saving && setOpened(false) : open())}
-        >
-          Asignar factura
-        </Button>
+        <TableActionButton kind="receipt" label="Asignar factura"
+          onClick={() => (opened ? !saving && setOpened(false) : open())} />
       </Popover.Target>
       <Popover.Dropdown>
         {opened && (

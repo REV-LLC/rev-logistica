@@ -9,10 +9,10 @@ import {
   Loader,
   Paper,
   Stack,
-  Table,
   Text,
   Title,
 } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
 import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { documentItemDescription, documentItemCode } from '@/lib/document-print-rows';

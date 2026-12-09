@@ -19,20 +19,7 @@ import {
   TextInput,
   Textarea,
 } from '@mantine/core';
-import {
-  IconBrandWhatsapp,
-  IconChevronDown,
-  IconChevronUp,
-  IconCircleCheck,
-  IconChecklist,
-  IconClock,
-  IconPackage,
-  IconPlus,
-  IconSearch,
-  IconTargetArrow,
-  IconTrash,
-  IconUserCheck,
-} from '@tabler/icons-react';
+import { IconBrandWhatsapp, IconChecklist, IconClock, IconPackage, IconPlus, IconSearch, IconTargetArrow, IconUserCheck } from '@tabler/icons-react';
 import PageHeaderCard from '@/components/dashboard/PageHeaderCard';
 import StatCard from '@/components/dashboard/StatCard';
 import DataTableToolbar from '@/components/tables/DataTableToolbar';
@@ -776,18 +763,14 @@ export default function TasksPage() {
                   label: expandedTaskId === task.id
                     ? `Cerrar edición de ${task.title}`
                     : `Ver y editar ${task.title}`,
-                  icon: expandedTaskId === task.id
-                    ? <IconChevronUp size={16} />
-                    : <IconChevronDown size={16} />,
-                  color: 'blue',
+                  kind: expandedTaskId === task.id ? 'collapse' as const : 'expand' as const,
                   disabled: savingTaskId !== null || completingTaskId !== null || deletingTask,
                   onClick: () => toggleTaskEditor(task),
                 },
                 {
                   key: 'complete',
                   label: `Completar ${task.title}`,
-                  icon: <IconCircleCheck size={16} />,
-                  color: 'green',
+                  kind: 'approve' as const,
                   loading: completingTaskId === task.id,
                   disabled: savingTaskId !== null || deletingTask || (completingTaskId !== null && completingTaskId !== task.id),
                   onClick: () => void completeTask(task),
@@ -795,8 +778,7 @@ export default function TasksPage() {
                 {
                   key: 'delete',
                   label: `Eliminar ${task.title}`,
-                  icon: <IconTrash size={16} />,
-                  color: 'red',
+                  kind: 'delete' as const,
                   disabled: savingTaskId !== null || completingTaskId !== null,
                   onClick: () => setTaskToDelete(task),
                 },

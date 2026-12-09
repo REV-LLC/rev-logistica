@@ -1,4 +1,5 @@
 "use client";
+import TableRowActions from '@/components/TableRowActions';
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -12,11 +13,11 @@ import {
   SegmentedControl,
   Select,
   Stack,
-  Table,
   Text,
   Title,
-} from "@mantine/core";
-import { IconBrandWhatsapp, IconFileText } from "@tabler/icons-react";
+} from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
+import { IconBrandWhatsapp } from '@tabler/icons-react';
 import {
   overviewAnnexUrl,
   shortDate,
@@ -218,16 +219,10 @@ export default function BillingOverviewPage() {
                                 </Table.Td>
                                 <Table.Td>
                                   <Group gap="xs" wrap="nowrap">
-                                    <Button
-                                      component={Link}
-                                      href={overviewAnnexUrl(r)}
-                                      prefetch={false}
-                                      size="xs"
-                                      variant="default"
-                                      leftSection={<IconFileText size={15} />}
-                                    >
-                                      Abrir anexo
-                                    </Button>
+                                    <TableRowActions actions={[{
+                                      key: 'view', kind: 'view', label: 'Abrir anexo',
+                                      href: overviewAnnexUrl(r), prefetch: false,
+                                    }]} />
                                     {r.draftId && !r.invoiceNumber && (
                                       <AssignInvoicePopover
                                         draftId={r.draftId}

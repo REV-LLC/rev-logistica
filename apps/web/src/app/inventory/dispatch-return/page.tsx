@@ -963,8 +963,7 @@ export default function RemisionDevolucionPage() {
               return [{
                 key: 'remove',
                 label: `Quitar ${item.name}`,
-                icon: <IconTrash size={16} />,
-                color: 'red',
+                kind: 'remove' as const,
                 onClick: () => removeSelected(index),
               }];
             }}

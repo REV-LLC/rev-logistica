@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Badge, Card, Modal, Table, Text } from '@mantine/core';
+import { Badge, Card, Modal, Text } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconEye } from '@tabler/icons-react';
+
 import TableRowActions from '@/components/TableRowActions';
 
 export type LedgerItem = {
@@ -211,8 +212,7 @@ export default function LedgerTable({
                         {
                           key: 'view',
                           label: 'Ver detalle del movimiento',
-                          icon: <IconEye size={16} />,
-                          color: 'blue',
+                          kind: 'view' as const,
                           onClick: () => openDetails(item),
                         },
                       ]}

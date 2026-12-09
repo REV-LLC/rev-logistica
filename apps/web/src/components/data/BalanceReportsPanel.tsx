@@ -12,9 +12,9 @@ import {
   Select,
   SimpleGrid,
   Stack,
-  Table,
   Text,
 } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
 import { IconEye, IconFileSpreadsheet } from '@tabler/icons-react';
 import { api } from '@/lib/api';
 import {

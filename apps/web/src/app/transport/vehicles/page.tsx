@@ -19,20 +19,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import {
-  IconCalendarDue,
-  IconBell,
-  IconCar,
-  IconEye,
-  IconFileDescription,
-  IconPencil,
-  IconPlus,
-  IconSteeringWheel,
-  IconTool,
-  IconTrash,
-  IconTruck,
-  IconUserCheck,
-} from '@tabler/icons-react';
+import { IconCalendarDue, IconBell, IconCar, IconFileDescription, IconPlus, IconSteeringWheel, IconTool, IconTruck, IconUserCheck } from '@tabler/icons-react';
 import EmployeePageBackground from '@/components/EmployeePageBackground';
 import FileAttachmentsPanel from '@/components/FileAttachmentsPanel';
 import EntityDataTable from '@/components/tables/EntityDataTable';
@@ -610,28 +597,25 @@ export default function VehiclesPage() {
               {
                 key: 'view',
                 label: `Ver detalle de ${vehicle.plate}`,
-                icon: <IconEye size={16} />,
-                color: 'blue',
+                kind: 'view' as const,
                 onClick: () => setDetailsVehicle(vehicle),
               },
               {
                 key: 'documents',
                 label: `Documentos de ${vehicle.plate}`,
-                icon: <IconFileDescription size={16} />,
-                color: 'violet',
+                kind: 'documents' as const,
                 onClick: () => setDocumentsVehicle(vehicle),
               },
               {
                 key: 'edit',
                 label: `Editar ${vehicle.plate}`,
-                icon: <IconPencil size={16} />,
+                kind: 'edit' as const,
                 onClick: () => startEdit(vehicle),
               },
               {
                 key: 'delete',
                 label: `Eliminar ${vehicle.plate}`,
-                icon: <IconTrash size={16} />,
-                color: 'red',
+                kind: 'delete' as const,
                 loading: deletingVehicleId === vehicle.id,
                 disabled: deletingVehicleId !== null && deletingVehicleId !== vehicle.id,
                 onClick: () => void deleteVehicle(vehicle),

@@ -10,11 +10,11 @@ import {
   Modal,
   Paper,
   Stack,
-  Table,
   Text,
 } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconEye } from '@tabler/icons-react';
+
 import EntityDataTable from '@/components/tables/EntityDataTable';
 import type { DataTableColumn } from '@/components/tables/table.types';
 import type { LedgerItem } from '@/components/LedgerTable';
@@ -247,8 +247,7 @@ export default function LedgerDocumentTable({
           {
             key: 'view',
             label: `Ver movimientos del documento ${group.reference}`,
-            icon: <IconEye size={16} />,
-            color: 'blue',
+            kind: 'view' as const,
             onClick: () => setDetailsGroup(group),
           },
         ]}

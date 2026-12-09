@@ -20,13 +20,13 @@ import {
   Select,
   SimpleGrid,
   Stack,
-  Table,
   Text,
   TextInput,
   ThemeIcon,
   Title,
   NumberInput,
 } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
 import { useParams, useRouter } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { formatTransportError } from '@/components/transport/request-errors';
@@ -1541,8 +1541,7 @@ export default function DocumentDetailPage() {
                                     {
                                       key: 'cutoff',
                                       label: `Definir corte de ${describeItem(item)}`,
-                                      icon: <IconCalendar size={16} />,
-                                      color: 'blue',
+                                      kind: 'calendar' as const,
                                       onClick: () => openBillingModal(item),
                                     },
                                   ]}
@@ -1572,8 +1571,7 @@ export default function DocumentDetailPage() {
                               {
                                 key: 'cutoff',
                                 label: `Definir corte de ${describeItem(item)}`,
-                                icon: <IconCalendar size={16} />,
-                                color: 'blue',
+                                kind: 'calendar' as const,
                                 onClick: () => openBillingModal(item),
                               },
                             ]}

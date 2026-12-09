@@ -3,13 +3,7 @@ import DataTableToolbar from '@/components/tables/DataTableToolbar';
 import EntityDataTable from '@/components/tables/EntityDataTable';
 import type { DataTableColumn } from '@/components/tables/table.types';
 import { Alert, Button, Tabs, Text } from '@mantine/core';
-import {
-  IconCheck,
-  IconEye,
-  IconFileDescription,
-  IconPencil,
-  IconX,
-} from '@tabler/icons-react';
+
 import type { Dispatch, SetStateAction } from 'react';
 import { RequestDocument } from './request-types';
 
@@ -94,14 +88,13 @@ export default function RequestsListSection({
         }}
         actions={(row) => [
           ...(row.status === 'IN_PROGRESS' ? [{
-            key: 'resume', label: `Continuar ${row.consecutive ?? 'formulario'}`, icon: <IconPencil size={16} />,
+            key: 'resume', label: `Continuar ${row.consecutive ?? 'formulario'}`, kind: 'edit' as const,
             onClick: () => editRequest(row.id, true),
           }] : []),
           {
             key: 'view',
             label: `Ver ${row.consecutive ?? 'solicitud'}`,
-            icon: <IconEye size={16} />,
-            color: 'blue',
+            kind: 'view' as const,
             href: `/inventory/ledger/document/${row.id}`,
           },
           {
@@ -109,8 +102,7 @@ export default function RequestsListSection({
             label: isDriverRole
               ? `Anexar fotos a ${row.consecutive ?? 'la solicitud'}`
               : `Documentos de ${row.consecutive ?? 'la solicitud'}`,
-            icon: <IconFileDescription size={16} />,
-            color: 'violet',
+            kind: 'documents' as const,
             onClick: () => setDocumentsRequest(row),
           },
           ...(canDecide
@@ -118,22 +110,20 @@ export default function RequestsListSection({
                 {
                   key: 'edit',
                   label: `Editar ${row.consecutive ?? 'solicitud'}`,
-                  icon: <IconPencil size={16} />,
+                  kind: 'edit' as const,
                   onClick: () => editRequest(row.id),
                 },
                 {
                   key: 'approve',
                   label: `Aprobar ${row.consecutive ?? 'solicitud'}`,
-                  icon: <IconCheck size={16} />,
-                  color: 'green',
+                  kind: 'approve' as const,
                   loading: decidingId === row.id,
                   onClick: () => decideRequest(row.id, 'APPROVE'),
                 },
                 {
                   key: 'reject',
                   label: `Rechazar ${row.consecutive ?? 'solicitud'}`,
-                  icon: <IconX size={16} />,
-                  color: 'red',
+                  kind: 'reject' as const,
                   loading: decidingId === row.id,
                   onClick: () => decideRequest(row.id, 'REJECT'),
                 },

@@ -1,6 +1,8 @@
 'use client';
-import { ActionIcon, Box, Button, Group, NumberInput, Paper, Select, Stack, Table, Text } from '@mantine/core';
-import { IconSettings } from '@tabler/icons-react';
+import TableRowActions from '@/components/TableRowActions';
+import { Box, Group, NumberInput, Paper, Select, Stack, Text } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
+
 import { Fragment, useState, type ReactNode } from 'react';
 import { groupRequestItems, type RequestItemGroup } from './request-item-groups';
 import { normalizeQuantityInput } from './request-formatting';
@@ -59,21 +61,22 @@ function ItemRow(props: RequestSelectedItemsProps & { node: RequestItemGroup; de
       styles={{ input: { textAlign: 'center', fontVariantNumeric: 'tabular-nums' } }}
       onChange={value => props.updateSelected(index, { quantity: normalizeQuantityInput(value, item.quantity ?? 1) })} />
     : <Text fw={600} ta="center" aria-label={`Cantidad de ${item.name}: 1`}>1</Text>;
-  const actions = <Group gap={4} wrap="nowrap" justify="center">
-    {configurable ? <ActionIcon variant={expanded ? 'filled' : 'light'} color="teal" size="lg"
-      aria-label={`Configurar ${item.name}`} title="Configurar este equipo en el documento" aria-expanded={expanded} aria-controls={panelId}
-      onClick={() => setExpanded(value => !value)}><IconSettings size={19} aria-hidden /></ActionIcon> : null}
-    <Button size="xs" px="xs" variant="subtle" color="red" aria-label={`Quitar ${item.name}`} onClick={() => props.removeSelected(item.selectionId)}>Quitar</Button>
-  </Group>;
+  const actions = <TableRowActions justify="center" actions={[
+    ...(configurable ? [{ key: 'configure', kind: 'settings' as const,
+      label: `Configurar ${item.name}`, title: 'Configurar este equipo en el documento', expanded, controls: panelId,
+      active: expanded, onClick: () => setExpanded(value => !value),
+    }] : []),
+    { key: 'remove', kind: 'remove', label: `Quitar ${item.name}`, onClick: () => props.removeSelected(item.selectionId) },
+  ]} />;
   const configuration = expanded && configurable ? <Box id={panelId} role="region" aria-label={`Configuración de ${item.name}`} p="sm" bg="teal.0" style={{ borderRadius: 8 }}>
     {canHaveParts ? props.renderConfiguration?.(item) : null}
     {children.length ? <Text fw={700} size="sm" mt="sm">Piezas incluidas en este documento</Text> : null}
   </Box> : null;
-  if (props.isTabletOrMobile) return <Paper withBorder radius="md" p="sm">
+  if (props.isTabletOrMobile) return <Table.MobileRow withBorder radius="md" p="sm">
     <Group align="start" wrap="nowrap"><Box style={{ flex: 1, minWidth: 0 }}>{details}</Box>{actions}</Group>
     <Group mt="xs"><Text size="sm">Cantidad</Text><Box w={100}>{quantity}</Box></Group>
     {expanded ? <Stack mt="sm" gap="xs">{configuration}{children.map(node => <ItemRow key={node.item.selectionId} {...props} node={node} depth={depth + 1} />)}</Stack> : null}
-  </Paper>;
+  </Table.MobileRow>;
   return <Fragment>
     <Table.Tr>
       <Table.Td style={{ verticalAlign: 'top', paddingLeft: 10 + Math.min(depth, 5) * 16 }}>{details}</Table.Td>

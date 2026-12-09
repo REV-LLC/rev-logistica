@@ -20,18 +20,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import {
-  IconBuilding,
-  IconBuildingEstate,
-  IconExternalLink,
-  IconFileSpreadsheet,
-  IconPencil,
-  IconPlus,
-  IconSearch,
-  IconUserCheck,
-  IconUsersGroup,
-  IconX,
-} from '@tabler/icons-react';
+import { IconBuilding, IconBuildingEstate, IconPlus, IconSearch, IconUsersGroup, IconX } from '@tabler/icons-react';
 import StatCard from '@/components/dashboard/StatCard';
 import DataTableToolbar from '@/components/tables/DataTableToolbar';
 import EntityDataTable from '@/components/tables/EntityDataTable';
@@ -568,15 +557,13 @@ export default function WorksitesPage() {
               {
                 key: 'open',
                 label: `Abrir ${row.worksite.name}`,
-                icon: <IconExternalLink size={16} />,
-                color: 'blue',
+                kind: 'view' as const,
                 href: `/transport/worksites/${row.id}`,
               },
               {
                 key: 'excel',
                 label: `Exportar Excel de ${row.worksite.name} · ${row.customer.name}`,
-                icon: <IconFileSpreadsheet size={16} />,
-                color: 'green',
+                kind: 'spreadsheet' as const,
                 disabled: Boolean(exportingWorksite),
                 loading: exportingWorksite === row.id,
                 onClick: () => void exportWorksite(row.id),
@@ -584,7 +571,7 @@ export default function WorksitesPage() {
               {
                 key: 'edit',
                 label: `Editar ${row.worksite.name}`,
-                icon: <IconPencil size={16} />,
+                kind: 'edit' as const,
                 onClick: () => openEdit(row),
               },
             ]}

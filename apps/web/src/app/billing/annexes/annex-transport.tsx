@@ -1,5 +1,6 @@
 "use client";
 
+import TableRowActions from '@/components/TableRowActions';
 import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import { useState } from "react";
 import {
@@ -7,11 +8,11 @@ import {
   NumberInput,
   Paper,
   Select,
-  Table,
   Text,
   TextInput,
   Title,
-} from "@mantine/core";
+} from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
 import { annexTransportRows, annexTransportTotals } from "@/lib/annex-totals";
 import type { AnnexInput, TransportRow } from "./types";
 const money = (value: string) =>
@@ -103,18 +104,10 @@ export default function AnnexTransport({
                 </Table.Td>
                 {editing && (
                   <Table.Td>
-                    <Button
-                      size="compact-xs"
-                      variant="subtle"
-                      color="red"
-                      disabled={busy}
-                      aria-label={`Quitar transporte ${row.description}`}
-                      onClick={() =>
-                        update(rows.filter((item) => item.id !== row.id))
-                      }
-                    >
-                      Quitar
-                    </Button>
+                    <TableRowActions actions={[{
+                      key: 'remove', kind: 'remove', label: `Quitar transporte ${row.description}`,
+                      disabled: busy, onClick: () => update(rows.filter((item) => item.id !== row.id)),
+                    }]} />
                   </Table.Td>
                 )}
               </Table.Tr>

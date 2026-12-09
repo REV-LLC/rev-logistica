@@ -12,12 +12,12 @@ import {
   Modal,
   Paper,
   Stack,
-  Table,
   Text,
   ThemeIcon,
   Title,
 } from '@mantine/core';
-import { IconDownload, IconEye, IconFile, IconPaperclip, IconTrash, IconUpload } from '@tabler/icons-react';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
+import { IconFile, IconPaperclip, IconUpload } from '@tabler/icons-react';
 import { api, apiBlob, ApiError } from '@/lib/api';
 import FileUploadModal, {
   type FileCategoryOption,
@@ -93,8 +93,7 @@ function FileActions({
           ? [{
               key: 'view',
               label: `Ver ${fileLabel(file)}`,
-              icon: <IconEye size={16} />,
-              color: 'blue',
+              kind: 'view' as const,
               loading: previewLoadingId === file.id,
               onClick: () => onPreview(file),
             }]
@@ -102,16 +101,14 @@ function FileActions({
         {
           key: 'download',
           label: `Descargar ${fileLabel(file)}`,
-          icon: <IconDownload size={16} />,
-          color: 'violet',
+          kind: 'download' as const,
           onClick: () => onDownload(file),
         },
         ...(onRemove
           ? [{
               key: 'delete',
               label: `Eliminar ${fileLabel(file)}`,
-              icon: <IconTrash size={16} />,
-              color: 'red',
+              kind: 'delete' as const,
               onClick: () => onRemove(file),
             }]
           : []),
@@ -313,7 +310,7 @@ export default function FileAttachmentsPanel({
 
           <Stack hiddenFrom="sm" gap="xs">
             {files.map((file) => (
-              <Paper key={file.id} withBorder radius="md" p="sm">
+              <Table.MobileRow key={file.id} withBorder radius="md" p="sm">
                 <Stack gap="xs">
                   <Group gap="sm" wrap="nowrap" align="flex-start">
                     <IconFile size={18} style={{ flex: '0 0 auto', marginTop: 2 }} />
@@ -341,7 +338,7 @@ export default function FileAttachmentsPanel({
                     />
                   </Group>
                 </Stack>
-              </Paper>
+              </Table.MobileRow>
             ))}
           </Stack>
         </>

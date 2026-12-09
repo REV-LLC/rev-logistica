@@ -22,19 +22,7 @@ import {
   ThemeIcon,
   Title,
 } from '@mantine/core';
-import {
-  IconBuildingEstate,
-  IconEye,
-  IconFileCheck,
-  IconFileText,
-  IconLink,
-  IconPencil,
-  IconPlus,
-  IconRoad,
-  IconSearch,
-  IconUpload,
-  IconUsersGroup,
-} from '@tabler/icons-react';
+import { IconBuildingEstate, IconFileCheck, IconLink, IconPlus, IconRoad, IconSearch, IconUpload, IconUsersGroup } from '@tabler/icons-react';
 import FileAttachmentsPanel from '@/components/FileAttachmentsPanel';
 import DataTableToolbar from '@/components/tables/DataTableToolbar';
 import EntityDataTable from '@/components/tables/EntityDataTable';
@@ -655,21 +643,19 @@ export default function CustomersPage() {
               {
                 key: 'view',
                 label: `Ver detalle de ${customer.name}`,
-                icon: <IconEye size={16} />,
-                color: 'blue',
+                kind: 'view' as const,
                 onClick: () => void openDetails(customer),
               },
               {
                 key: 'documents',
                 label: `Documentos de ${customer.name}`,
-                icon: <IconFileText size={16} />,
-                color: 'violet',
+                kind: 'documents' as const,
                 onClick: () => setDocumentsCustomer(customer),
               },
               {
                 key: 'edit',
                 label: `Editar ${customer.name}`,
-                icon: <IconPencil size={16} />,
+                kind: 'edit' as const,
                 onClick: () => openEdit(customer),
               },
             ]}

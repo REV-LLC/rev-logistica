@@ -9,7 +9,6 @@ import { startAnnexLiveRefresh } from "@/lib/annex-live-refresh";
 import {
   ActionIcon,
   NumberInput,
-  Table,
   Tooltip,
   Alert,
   Badge,
@@ -29,7 +28,7 @@ import {
   Textarea,
   TextInput,
   Title,
-} from "@mantine/core";
+} from '@mantine/core';
 import {
   IconDeviceFloppy,
   IconPrinter,

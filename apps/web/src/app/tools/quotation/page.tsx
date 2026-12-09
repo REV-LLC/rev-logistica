@@ -16,20 +16,12 @@ import {
   Select,
   SimpleGrid,
   Stack,
-  Table,
   Text,
   TextInput,
   Textarea,
 } from '@mantine/core';
-import {
-  IconDeviceFloppy,
-  IconFileDollar,
-  IconListSearch,
-  IconPlus,
-  IconPrinter,
-  IconRefresh,
-  IconTrash,
-} from '@tabler/icons-react';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
+import { IconDeviceFloppy, IconFileDollar, IconListSearch, IconPlus, IconPrinter, IconRefresh } from '@tabler/icons-react';
 import TableRowActions from '@/components/TableRowActions';
 import PageHeaderCard from '@/components/dashboard/PageHeaderCard';
 import StatCard from '@/components/dashboard/StatCard';
@@ -680,8 +672,7 @@ export default function QuotationPage() {
                               {
                                 key: 'delete',
                                 label: `Eliminar ${line.name}`,
-                                icon: <IconTrash size={16} />,
-                                color: 'red',
+                                kind: 'delete' as const,
                                 onClick: () => removeLine(line.id),
                               },
                             ]}

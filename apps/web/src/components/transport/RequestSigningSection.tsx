@@ -9,11 +9,11 @@ import {
   SimpleGrid,
   Stack,
   Switch,
-  Table,
   Text,
   TextInput,
   Title,
 } from '@mantine/core';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
 import { IconCamera, IconTrash } from '@tabler/icons-react';
 import type { Dispatch, JSX, RefObject, SetStateAction } from 'react';
 import {
@@ -321,7 +321,7 @@ export default function RequestSigningSection({
       {isTabletOrMobile ? (
         <Stack gap="xs" mb="md">
           {selectedItems.map((item) => (
-            <Paper key={item.selectionId} withBorder radius="md" p="sm">
+            <Table.MobileRow key={item.selectionId} withBorder radius="md" p="sm">
               <Group justify="space-between" align="flex-start" wrap="nowrap">
                 <div style={{ minWidth: 0 }}>
                   <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
@@ -342,7 +342,7 @@ export default function RequestSigningSection({
                   {item.type === 'serial' ? 1 : (item.quantity ?? 1)}
                 </Text>
               </Group>
-            </Paper>
+            </Table.MobileRow>
           ))}
           <Paper withBorder radius="md" p="sm" bg="gray.0">
             <Group justify="space-between" wrap="nowrap">

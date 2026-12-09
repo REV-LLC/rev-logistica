@@ -14,16 +14,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import {
-  IconBox,
-  IconDownload,
-  IconListSearch,
-  IconRefresh,
-  IconTag,
-  IconPencil,
-  IconHistory,
-  IconSettings,
-} from '@tabler/icons-react';
+import { IconBox, IconDownload, IconListSearch, IconRefresh, IconTag } from '@tabler/icons-react';
 import EmployeePageBackground from '@/components/EmployeePageBackground';
 import StatCard from '@/components/dashboard/StatCard';
 import DataTableToolbar from '@/components/tables/DataTableToolbar';
@@ -362,9 +353,9 @@ export default function PriceListPage() {
               columns={priceColumns}
               getRowId={(item) => item.id}
               actions={canEdit ? item => [
-                { key: 'edit', label: 'Editar precios', icon: <IconPencil size={16} />, onClick: () => setSelected({ item, tab: 'edit' }) },
-                ...(item.controlType === 'BULK' && item.chargeType === 'DAY' ? [{key: 'basis', label: 'Configurar base de cobro', icon: <IconSettings size={16} />, onClick: () => setBasisReference(item)}] : []),
-                { key: 'history', label: 'Ver historial de precios', icon: <IconHistory size={16} />, onClick: () => setSelected({ item, tab: 'history' }) },
+                { key: 'edit', label: 'Editar precios', kind: 'edit' as const, onClick: () => setSelected({ item, tab: 'edit' }) },
+                ...(item.controlType === 'BULK' && item.chargeType === 'DAY' ? [{key: 'basis', label: 'Configurar base de cobro', kind: 'settings' as const, onClick: () => setBasisReference(item)}] : []),
+                { key: 'history', label: 'Ver historial de precios', kind: 'history' as const, onClick: () => setSelected({ item, tab: 'history' }) },
               ] : undefined}
               loading={loading}
               sort={priceTable.sort}

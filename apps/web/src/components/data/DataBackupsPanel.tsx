@@ -10,17 +10,12 @@ import {
   Select,
   SimpleGrid,
   Stack,
-  Table,
   Text,
   ThemeIcon,
   Title,
 } from '@mantine/core';
-import {
-  IconDatabaseExport,
-  IconDownload,
-  IconFileSpreadsheet,
-  IconUpload,
-} from '@tabler/icons-react';
+import { EntityTable as Table } from '@/components/tables/EntityTable';
+import { IconDownload, IconFileSpreadsheet, IconUpload } from '@tabler/icons-react';
 import { api, ApiError } from '@/lib/api';
 import { getToken } from '@/lib/auth';
 
