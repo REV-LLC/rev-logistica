@@ -34,3 +34,5 @@ export function placeInitials(name: string) {
  if (!words.length) return '•';
  return (words.length===1 ? words[0].slice(0,2) : words[0][0]+words[1][0]).toLocaleUpperCase('es-CO');
 }
+
+export function deviceBattery(device: FleetDevice) { return device.latestReport ? device.latestReport.batteryPercent : device.position?.batteryPercent; }

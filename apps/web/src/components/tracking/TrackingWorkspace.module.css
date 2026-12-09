@@ -41,3 +41,28 @@
 @media(max-width:700px) { .routeHeader,.routeToolbar,.journeySection{padding:16px;} .routeToolbar{align-items:stretch;flex-direction:column;gap:16px;} .routeMetrics{gap:32px;} .traceControl{min-width:0;} .traceControl :global(.mantine-SegmentedControl-root){width:100%;} .routeFilters{flex-wrap:wrap;} .routeFilters > :not(button){min-width:130px;} .routeFilters > button{flex:1;} .journeyRow{grid-template-columns:10px minmax(0,1fr) 64px;gap:12px;padding:14px;} .journeyIdentity{gap:8px;grid-column:2;grid-row:1;} .journeyTimes{grid-column:2;grid-row:2;gap:12px;font-size:12px;} .journeyDistance{grid-column:3;grid-row:1 / span 2;} .journeyChevron{display:none;} .journeyDot{grid-column:1;grid-row:1;} .routeDetails :global(.mantine-Accordion-control){padding-inline:16px;} }
 @media(max-width:520px) { .routeFilters{display:grid;grid-template-columns:minmax(0,1fr);} .routeFilters > :not(button){width:100%;min-width:0;} .routeFilters > button{width:100%;} .journeyTimes{gap:10px;} }
 @media(min-width:1101px) { .routeFilters .routeDate{width:240px;} .routeFilters .routeSelector{width:260px;} }
+
+.routeCompact{background:transparent;border:0;overflow:visible;}
+.routeCompact .routeHeader{padding:0 0 14px;gap:14px;align-items:stretch;flex-direction:column;}
+.routeCompact .routeHeader h3{font-size:20px;}
+.routeCompact .routeHeader p{display:none;}
+.routeCompact .routeIcon{display:none;}
+.routeCompact .routeFilters{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;}
+.routeCompact .routeFilters > :not(button){width:100%;min-width:0;}
+.routeCompact .routeFilters input,.routeCompact .routeFilters button{min-height:44px;}
+.routeCompact .routeToolbar{padding:14px 0;flex-direction:column;align-items:stretch;gap:16px;background:none;}
+.routeCompact .routeMetrics{gap:28px;}
+.routeCompact .traceControl{min-width:0;}
+.routeCompact .traceControl :global(.mantine-SegmentedControl-root){width:100%;}
+.routeCompact .traceControl :global(.mantine-SegmentedControl-label){padding:12px 4px;font-size:11px;}
+.routeCompact .journeySection{padding:14px 0;}
+.routeCompact .journeyList{max-height:none;}
+.routeCompact .journeyRow{grid-template-columns:8px minmax(0,1fr) 60px;gap:8px;padding:12px 10px;}
+.routeCompact .journeyIdentity{grid-column:2;grid-row:1;gap:5px;flex-wrap:wrap;}
+.routeCompact .journeyTimes{grid-column:2;grid-row:2;gap:8px;font-size:11px;}
+.routeCompact .journeyDistance{grid-column:3;grid-row:1 / span 2;}
+.routeCompact .journeyDot{grid-column:1;grid-row:1;}
+.routeCompact .journeyChevron{display:none;}
+.routeCompact .journeyName{font-size:13px;}
+.routeCompact .routeDetails :global(.mantine-Accordion-control){padding-inline:0;min-height:44px;}
+.routeCompact .routeDetails :global(.mantine-Accordion-content){padding-inline:0;}

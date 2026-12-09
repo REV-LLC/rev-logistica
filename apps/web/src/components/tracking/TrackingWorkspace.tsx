@@ -2,7 +2,10 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMediaQuery } from '@mantine/hooks';
+import TouchTrackingWorkspace from './TouchTrackingWorkspace';
+import touchClasses from './TouchTrackingWorkspace.module.css';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Alert, Badge, Button, Group, Loader, Paper, SegmentedControl, Stack, Text, Title } from '@mantine/core';
 import { IconBattery, IconFocus2, IconMap2, IconTruck } from '@tabler/icons-react';
@@ -12,7 +15,7 @@ import JourneyHistoryPanel from './JourneyHistoryPanel';
 import { subscribeTracking } from './tracking-stream';
 import { assetColor } from './tracking-colors';
 import { refreshPolicy } from './tracking-refresh';
-import { gpsAge, localTime } from './tracking-types';
+import { gpsAge, localTime, deviceBattery } from './tracking-types';
 import type { FleetState, MatchingUsage, MapMatch, RouteHistory, TrackingMapConfig } from './tracking-types';
 import classes from './TrackingWorkspace.module.css';
 
@@ -30,6 +33,8 @@ function periodStart(range: string, now: number, date: string) {
 }
 
 export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, localViews = true }: { readOnly?: boolean; pilotDeviceId?: number; localViews?: boolean }) {
+  const touch = useMediaQuery('(max-width: 74.99em)');
+  const [touchExpanded,setTouchExpanded] = useState(false);
   const router = useRouter();
   const search = useSearchParams();
   const queryId = Number(search.get('truck'));
@@ -84,10 +89,17 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
     if (localViews) { setFollow(false); setFit(n => n + 1); }
   }, [localViews, liveView]);
 
-  const select = (id: number) => {
+  const select = useCallback((id: number) => {
     const params = new URLSearchParams(search.toString()); params.set('truck', String(id));
     router.replace(`?${params}`, { scroll: false }); setFollow(true);
-  };
+  },[router,search]);
+
+  useEffect(()=>{
+    if (touch && fleet?.devices.length && selectedId===null) {
+      const preferred=fleet.devices.find(d=>gpsAge(d.position).seconds<300)||fleet.devices[0];
+      select(preferred.id);
+    }
+  },[touch,fleet,selectedId,select]);
 
   useEffect(() => {
     let active = true, pending = false, queued = false, lastFetch = 0;
@@ -225,19 +237,38 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
   const device = fleet?.devices.find(d => d.id === selectedId);
   const invalidSelection = selectedId !== null && fleet !== null && !device;
 
+  const changeView=(value:string)=>{
+    const params=new URLSearchParams(search.toString());
+    if(value==='live')params.delete('view');else params.set('view',value);
+    setFollow(false);setFit(n=>n+1);setTouchExpanded(value==='journeys');
+    router.replace(`?${params}`,{scroll:false});
+  };
+  const historyPanel=(!liveView ? <JourneyHistoryPanel compact={touch} deviceId={selectedId} deviceName={device?.name} history={history} historyError={historyError}
+      range={range} onRangeChange={setRange} date={historyDate} dateOptions={dateOptions} onDateChange={setHistoryDate}
+      selectedJourneyId={selectedJourneyId} onSelectJourney={id=>{setSelectedJourneyId(id);setTouchExpanded(false);setFollow(false);setHistoryFit(n=>n+1);}}
+      onFit={()=>{setFollow(false);setHistoryFit(n=>n+1);}} canFit={Boolean(mapHistory?.pointCount && config?.mapboxToken)}
+      showTraceControls={true} roadMatching={selectedCadence.roadMatching} matchingAvailable={Boolean(config?.mapMatchingAvailable)}
+      autoMatching={autoMatching} onTraceChange={value=>{setAutoMatching(value==='roads');if(value==='gps'){setMapMatch(null);setSmoothRoute(false);}}}
+      matching={matching} match={mapMatch} usage={matchingUsage} matchingError={matchingError} cadenceSeconds={selectedCadence.intervalSeconds}
+      smoothRoute={smoothRoute} onToggleSmooth={()=>setSmoothRoute(value=>!value)} /> : null);
+  const mapView=(config?.mapboxToken ? <FleetMap className={touch?touchClasses.mapCanvas:undefined} mapboxToken={config.mapboxToken} fleet={mapFleet} selectedId={selectedId} history={liveView ? null : mapHistory} journeys={liveView ? undefined : visibleJourneys}
+          smoothMovement={smoothMovement} smoothRoute={smoothRoute} unconfirmedRoute={autoMatching && selectedCadence.roadMatching && Boolean(config?.mapMatchingAvailable) && !mapMatch?.segments.length} mapMatch={liveView ? null : mapMatch} follow={follow} fitVersion={fit} historyFitVersion={historyFit} onSelect={select} onStopFollowing={() => setFollow(false)} /> :
+          <Paper withBorder p="xl" radius="md"><Stack align="flex-start"><IconMap2 size={34} /><Title order={3}>Seguimiento Traccar disponible</Title>
+            <Text size="sm">{configError || (config ? 'La vista de mapa está pendiente de activación.' : 'Preparando mapa…')}</Text>
+            {!readOnly ? <Button variant="light" color="teal" onClick={() => setShowNative(true)}>Abrir mapa Traccar</Button> : null}</Stack></Paper>);
   if (denied) return <Alert color="red" title="Acceso no disponible">Tu sesión o tus permisos de seguimiento cambiaron. Inicia sesión nuevamente.</Alert>;
+
+  if (touch && localViews) return <TouchTrackingWorkspace fleet={fleet} device={device} clock={clock} liveView={liveView}
+    follow={follow} fleetError={fleetError} invalidSelection={invalidSelection} expanded={touchExpanded}
+    map={mapView} history={historyPanel} advanced={!readOnly?<><Button variant="subtle" onClick={()=>setShowNative(v=>!v)}>{showNative?'Cerrar panel avanzado':'Abrir panel avanzado Traccar'}</Button>{showNative?<NativeTrackingPanel/>:null}</>:null} onSelect={select} onViewChange={changeView} onExpand={setTouchExpanded}
+    onToggleFollow={()=>setFollow(value=>!value)} onFit={()=>{setFollow(false);setFit(n=>n+1);}} onRetry={()=>setRefresh(n=>n+1)}/>;
 
   return <Stack gap="md">
     <PageHeaderCard title={localViews ? (liveView ? 'Ubicaciones en vivo' : 'Recorridos') : pilotDeviceId ? 'Prueba de seguimiento · ZNN938' : 'Flota y recorridos'} description={localViews ? (liveView ? 'Clientes y últimas ubicaciones GPS de nuestros activos.' : 'Historial de movimiento y paradas de los últimos 30 días.') : pilotDeviceId ? 'SinoTrack · GPS real · Recorrido del día · Prueba local' : 'Ubicación actual e historial GPS de los camiones.'}
       icon={<IconTruck size={22} />} iconColor="teal" accentColor="rgba(18,184,134,.10)"
       aside={<Badge color={fleetError ? 'orange' : fleet ? 'teal' : 'gray'} variant="light">{fleetError ? 'Reconectando' : fleet ? 'Actualización automática' : 'Conectando'}</Badge>} />
     {localViews ? <SegmentedControl aria-label="Vista del mapa" value={view} data={[{ value: 'live', label: 'Ubicaciones en vivo' }, { value: 'journeys', label: 'Vehículo y recorridos' }]}
-      onChange={value => {
-        const params = new URLSearchParams(search.toString());
-        if (value === 'live') params.delete('view'); else params.set('view', value);
-        setFollow(false); setFit(n => n + 1);
-        router.replace(`?${params}`, { scroll: false });
-      }} style={{ alignSelf: 'flex-start' }} /> : null}
+      onChange={changeView} style={{ alignSelf: 'flex-start' }} /> : null}
     {fleetError ? <Alert color="orange" title="No se pudo actualizar la flota">
       Se conserva el último reporte. Comprueba la hora del GPS antes de coordinar un despacho.
       <Button size="xs" variant="light" ml="sm" onClick={() => setRefresh(n => n + 1)}>Reintentar</Button>
@@ -264,7 +295,7 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
           const report = gpsAge(d.position, clock);
           // A current device message may carry battery even when its GPS fix is invalid.
           // Never replace a missing current battery with an old archived reading.
-          const battery = d.latestReport ? d.latestReport.batteryPercent : d.position?.batteryPercent;
+          const battery = deviceBattery(d);
           return <button key={d.id} className={`${classes.vehicle} ${d.id === selectedId ? classes.selected : ''}`} style={{ borderLeft: `4px solid ${assetColor(d.id)}` }} aria-pressed={d.id === selectedId} onClick={() => select(d.id)}>
             <Group justify="space-between" gap="xs"><Text fw={750} size="lg">{d.name}</Text><IconTruck size={23} color={assetColor(d.id)} /></Group>
             <Badge color={report.color} variant="light" mt="xs">{report.text}</Badge>
@@ -276,24 +307,13 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
         })}
       </div>
       <Stack gap="xs" style={{ minWidth: 0 }}>
-        {config?.mapboxToken ? <FleetMap mapboxToken={config.mapboxToken} fleet={mapFleet} selectedId={selectedId} history={liveView ? null : mapHistory} journeys={liveView ? undefined : visibleJourneys}
-          smoothMovement={smoothMovement} smoothRoute={smoothRoute} unconfirmedRoute={autoMatching && selectedCadence.roadMatching && Boolean(config?.mapMatchingAvailable) && !mapMatch?.segments.length} mapMatch={liveView ? null : mapMatch} follow={follow} fitVersion={fit} historyFitVersion={historyFit} onSelect={select} onStopFollowing={() => setFollow(false)} /> :
-          <Paper withBorder p="xl" radius="md"><Stack align="flex-start"><IconMap2 size={34} /><Title order={3}>Seguimiento Traccar disponible</Title>
-            <Text size="sm">{configError || (config ? 'La vista de mapa está pendiente de activación.' : 'Preparando mapa…')}</Text>
-            {!readOnly ? <Button variant="light" color="teal" onClick={() => setShowNative(true)}>Abrir mapa Traccar</Button> : null}</Stack></Paper>}
+        {mapView}
         {!liveView ? <div className={classes.legend}><span><i className={classes.key} style={{ borderColor: selectedId ? assetColor(selectedId) : undefined }} /> {mapMatch?.segments.length ? 'Recorrido ajustado a calles · estimado' : autoMatching && selectedCadence.roadMatching && config?.mapMatchingAvailable ? 'GPS sin ajuste · conexión no confirmada' : smoothRoute ? 'GPS simplificado' : 'GPS original'}</span><span>🟢 I · Inicio</span><span>🔴 F · Fin confirmado</span></div> : null}
         {device?.position ? <Text size="xs" c="dimmed">GPS de {device.name}: {new Date(device.position.reportedAt).toLocaleString('es-CO', { timeZone: 'America/Bogota' })}
           {device.position.accuracyMeters !== null ? ` · precisión ±${Math.round(device.position.accuracyMeters)} m` : ''}</Text> : null}
       </Stack>
     </div>
-    {!liveView ? <JourneyHistoryPanel deviceId={selectedId} deviceName={device?.name} history={history} historyError={historyError}
-      range={range} onRangeChange={setRange} date={historyDate} dateOptions={dateOptions} onDateChange={setHistoryDate}
-      selectedJourneyId={selectedJourneyId} onSelectJourney={id=>{setSelectedJourneyId(id);setFollow(false);setHistoryFit(n=>n+1);}}
-      onFit={()=>{setFollow(false);setHistoryFit(n=>n+1);}} canFit={Boolean(mapHistory?.pointCount && config?.mapboxToken)}
-      showTraceControls={true} roadMatching={selectedCadence.roadMatching} matchingAvailable={Boolean(config?.mapMatchingAvailable)}
-      autoMatching={autoMatching} onTraceChange={value=>{setAutoMatching(value==='roads');if(value==='gps'){setMapMatch(null);setSmoothRoute(false);}}}
-      matching={matching} match={mapMatch} usage={matchingUsage} matchingError={matchingError} cadenceSeconds={selectedCadence.intervalSeconds}
-      smoothRoute={smoothRoute} onToggleSmooth={()=>setSmoothRoute(value=>!value)} /> : null}
+    {historyPanel}
     {!readOnly ? <Button variant="subtle" style={{ alignSelf: 'flex-start' }} onClick={() => setShowNative(v => !v)}>{showNative ? 'Cerrar panel avanzado' : 'Abrir panel avanzado Traccar'}</Button> : null}
     {!readOnly && showNative ? <NativeTrackingPanel /> : null}
     <Group gap="md"><Text size="xs" component={Link} href="/map-terms" c="dimmed">Condiciones del mapa</Text><Text size="xs" component={Link} href="/privacy" c="dimmed">Privacidad</Text></Group>

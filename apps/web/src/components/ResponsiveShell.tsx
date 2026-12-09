@@ -171,6 +171,7 @@ export default function ResponsiveShell({
   const [isEmbedded, setIsEmbedded] = useState(false);
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const trackingTouch=pathname==='/transport/tracking';
   const headerCopy = getHeaderCopy(
     pathname,
     searchParams.get("scope"),
@@ -189,13 +190,13 @@ export default function ResponsiveShell({
 
   return (
     <AppShell
-      className={styles.shell}
-      header={{ height: { base: 56, sm: 0 } }}
-      navbar={{ width: 284, breakpoint: "sm", collapsed: { mobile: !opened } }}
-      padding={{ base: "xs", sm: "md" }}
+      className={`${styles.shell} ${trackingTouch?styles.trackingShell:''}`}
+      header={{ height: trackingTouch ? {base:56,lg:0} : {base:56,sm:0} }}
+      navbar={{ width: 284, breakpoint: trackingTouch ? "lg" : "sm", collapsed: { mobile: !opened } }}
+      padding={trackingTouch?{base:0,lg:'md'}:{base:'xs',sm:'md'}}
     >
       <AppShell.Header
-        hiddenFrom="sm"
+        hiddenFrom={trackingTouch?"lg":"sm"}
         px="sm"
         withBorder={false}
         style={{
