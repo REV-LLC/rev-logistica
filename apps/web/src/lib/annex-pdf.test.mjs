@@ -37,7 +37,7 @@ test('download contains company logo, FINGE, opening balance and exact VAT break
   assert.ok(pdf.text.includes('16/10/2026 al 16/10/2026'));
   assert.ok(!pdf.text.includes('Registros hasta'));
   assert.ok(!pdf.text.includes('31/10/2026'));
-  for(const text of ['Empresa de prueba','FINGE','Saldo inicial','$ 100,00','$ 19,00','$ 119,00']) assert.ok(pdf.text.includes(text),text);
+  for(const text of ['Empresa de prueba','FINGE','Saldo inicial','Saldo en','obra','$ 100,00','$ 19,00','$ 119,00']) assert.ok(pdf.text.includes(text),text);
   assert.doesNotMatch(pdf.raw,/\/N \/Print/);
 });
 test('print uses the same document with zero VAT and requests print action',async()=>{
@@ -50,7 +50,10 @@ test('long annexes repeat company identity, FINGE and column headings on table p
   const pages=pdf.contents.filter(content=>content.includes('FINGE'));
   assert.equal(pages.length,pdf.pages);
   for(const page of pages) { assert.ok(page.includes('Empresa de prueba'));assert.ok(page.includes('Cliente de prueba')); }
-  for(const page of pages.filter(page=>page.includes('Equipo 1')||page.includes('Equipo 7'))) assert.ok(page.includes('Documento'));
+  for(const page of pages.filter(page=>page.includes('Equipo 1')||page.includes('Equipo 7'))) {
+    assert.ok(page.includes('Documento'));
+    assert.ok(page.includes('Saldo en'));
+  }
   assert.ok(pdf.text.includes('Equipo 79'));assert.ok(pdf.text.includes('$ 9.520,00'));
 });
 test('current-period deliveries show document number instead of opening balance',async()=>{

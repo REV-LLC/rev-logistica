@@ -96,6 +96,33 @@ export function sheetDocuments(input: AnnexInput, row: SheetRow) {
   return [...documents.values()];
 }
 
+/** Physical units in the row's billing interval, across lots with different rates.
+ * Reuse the engine's daily balances so cutoffs, losses and same-day returns keep
+ * their existing meaning. Minimum supplements and manual charges are not stock.
+ */
+export function sheetWorksiteBalances(input: AnnexInput, result: Result) {
+  const identity = (rental: Rental) => rental.assetId ? `asset:${rental.assetId}`
+    : rental.accessoryId ? `accessory:${rental.accessoryId}`
+    : rental.skuId ? `sku:${rental.skuId}` : `rental:${rental.id}`;
+  const rentals = new Map(input.rentals.map(rental => [rental.id, rental]));
+  const quantities = new Map<string, string[]>();
+  for (const line of result.lines) {
+    if (line.kind !== "DAY" || line.key.includes(":minimum:")) continue;
+    const rental = rentals.get(line.key.slice(0, -11));
+    if (!rental) continue;
+    const key = `${identity(rental)}:${line.date}`;
+    const values = quantities.get(key) ?? [];
+    values.push(line.quantity);
+    quantities.set(key, values);
+  }
+  const balances = new Map([...quantities].map(([key, values]) => [key, sumQuantities(values)]));
+  return (row: SheetRow) => {
+    if (row.manualType || row.supplement || row.group || row.kind !== "rentals") return "—";
+    const rental = input.rentals[row.index];
+    return rental ? balances.get(`${identity(rental)}:${row.from}`) ?? "—" : "—";
+  };
+}
+
 export const editableKeys = [
   "discountPercent",
   "effectivePrice",
