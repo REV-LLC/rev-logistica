@@ -2,7 +2,7 @@ import { annexAmounts, annexTransportRows, annexTransportTotals } from "./annex-
 import { isDailyAnnex } from "./annex-daily-scope";
 import { documentBranding, type DocumentBranding } from "./document-branding";
 import type { AnnexInput, Result, SourceIssue } from "../app/billing/annexes/types";
-import { manualSheetRows, groupMachineRows, sheetDocuments, sheetRows } from "./annex-sheet";
+import { manualSheetRows, groupMachineRows, sheetDocuments, sheetRows, sheetWorksiteBalances } from "./annex-sheet";
 export type AnnexExport = {
   annexCode?: string;
   input: AnnexInput;
@@ -35,8 +35,8 @@ export async function createAnnexPdf(data: AnnexExport, options: { print?: boole
   });
   const dark: [number, number, number] = [28, 40, 49];
   const muted: [number, number, number] = [91, 105, 114];
-  const widths = [65, 29, 10, 19, 19, 12, 16, 10, 25, 13, 25, 30];
-  const headings = ["Equipo", "Documento", "Cobro", "Desde", "Hasta", "Cant.", "m²", "Días", "Precio base", "Dto. %", "Precio final", "Total"];
+  const widths = [56, 27, 11, 18, 18, 12, 17, 15, 10, 24, 13, 24, 28];
+  const headings = ["Equipo", "Documento", "Cobro", "Desde", "Hasta", "Cant.", "Saldo en obra", "m²", "Días", "Precio base", "Dto. %", "Precio final", "Total"];
   const left = 12, right = 285, bottom = 195;
   let y = 0;
   const header = () => {
@@ -85,20 +85,23 @@ export async function createAnnexPdf(data: AnnexExport, options: { print?: boole
     y = boxY + boxHeight + 4;
   };
   const tableHeader = () => {
-    pdf.setFillColor(233, 238, 241);
-    pdf.rect(left, y, 273, 7, "F");
-    pdf.setTextColor(...dark);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(7);
+    const labels = headings.map((label, i) => pdf.splitTextToSize(label, widths[i] - 3) as string[]);
+    const height = Math.max(7, Math.max(...labels.map(label => label.length)) * 3 + 2);
+    pdf.setFillColor(233, 238, 241);
+    pdf.rect(left, y, 273, height, "F");
+    pdf.setTextColor(...dark);
     let x = left;
-    headings.forEach((label, i) => { pdf.text(label, x + 1.4, y + 4.5); x += widths[i]; });
-    y += 7;
+    labels.forEach((label, i) => { pdf.text(label, x + 1.4, y + 3.5); x += widths[i]; });
+    y += height;
   };
   const nextPage = (table = false) => {
     pdf.addPage(); header();
     if (table) tableHeader();
   };
   header(); tableHeader();
+  const worksiteBalance = sheetWorksiteBalances(data.input, data.result);
   let rowIndex = 0;
   for (const row of [...groupMachineRows(data.input, sheetRows(data.input, data.result), false), ...manualSheetRows(data.input)]) {
     if (row.group) continue;
@@ -106,7 +109,8 @@ export async function createAnnexPdf(data: AnnexExport, options: { print?: boole
       : sheetDocuments(data.input, row).map((doc) => doc.label).join("\n") || "-";
     const values = [
       row.supplement ? `${row.label} - Ajuste al mínimo` : row.label,
-      documents, row.mode, row.from ? date(row.from) : "-", row.to ? date(row.to) : "-", row.quantity, row.areaM2 ?? "-", row.days,
+      documents, row.mode, row.from ? date(row.from) : "-", row.to ? date(row.to) : "-", row.quantity,
+      worksiteBalance(row), row.areaM2 ?? "-", row.days,
       row.included ? "Incluido" : money(row.basePrice),
       Number(row.discountPercent).toLocaleString("es-CO", { maximumFractionDigits: 6 }),
       row.included ? "-" : row.effectivePrice ? money(row.effectivePrice) : "-",

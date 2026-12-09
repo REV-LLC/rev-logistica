@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sheetRows, applySheetChanges, groupMachineRows, sheetDocuments } from './annex-sheet.ts';
+import { sheetRows, applySheetChanges, groupMachineRows, sheetDocuments, sheetWorksiteBalances, manualSheetRows } from './annex-sheet.ts';
 const input = {
  period:{from:'2026-09-16',to:'2026-09-30',through:'2026-09-20'},
  rentals:[{id:'lot',label:'Plataforma',quantity:'3',deliveredOn:'2026-09-16',source:{reference:'REM-1'},pricing:{basePrice:'100'},returns:[],waivedDays:[]}],
@@ -270,6 +270,42 @@ test('balance intervals follow the effective delivery and return across FIFO lot
  assert.deepEqual(edited.rentals.map(lot=>lot.dayAdjustments),['4','8'].map(quantity=>[
    {from:'2026-10-23',to:'2026-10-27',days:4,quantity}
  ]));
+});
+test('worksite units follow opening stock, delivery and partial return without counting lots twice',()=>{
+ const {source,lines}=movementCase();
+ const result={lines};
+ const rows=groupMachineRows(source,sheetRows(source,result),false);
+ const balance=sheetWorksiteBalances(source,result);
+ assert.deepEqual(rows.map(balance),['4','12','4']);
+ const before=JSON.stringify({source,result});
+ rows.forEach(balance);
+ assert.equal(JSON.stringify({source,result}),before);
+});
+test('worksite units sum different tariffs by reference, preserve decimals and never use billable square metres',()=>{
+ const source={...structuredClone(input),machineDays:[]};
+ source.rentals=[
+   {...source.rentals[0],id:'panel-a',skuId:'panel',quantity:'0.1',billingAreaM2:'0.72'},
+   {...source.rentals[0],id:'panel-b',skuId:'panel',quantity:'0.2',billingAreaM2:'0.72',pricing:{basePrice:'150'}},
+   {...source.rentals[0],id:'unrelated',skuId:'other',quantity:'20'},
+ ];
+ const result={lines:source.rentals.map(r=>({...line('2026-09-16',r.quantity,'0.00'),
+   key:`${r.id}:2026-09-16`,billableAreaM2:'99.99',waived:true}))};
+ const rows=groupMachineRows(source,sheetRows(source,result),false);
+ const balance=sheetWorksiteBalances(source,result);
+ assert.deepEqual(rows.filter(r=>r.skuId==='panel').map(r=>[r.quantity,balance(r)]),[['0.1','0.3'],['0.2','0.3']]);
+ assert.equal(balance(rows.find(r=>r.skuId==='other')),'20');
+});
+test('worksite balance keeps serialized assets separate and excludes minimum and manual charges',()=>{
+ const source={...structuredClone(input),machineDays:[],additionalCharges:[{id:'repair',type:'REPAIR',description:'Reparación',quantity:'9',unitPrice:'100'}]};
+ source.rentals=['one','two'].map(id=>({...source.rentals[0],id,skuId:'same-sku',assetId:id,quantity:'1'}));
+ const lines=source.rentals.map(r=>({...line('2026-09-16','1','100.00'),key:`${r.id}:2026-09-16`}));
+ lines.push({...lines[0],key:'one:minimum:2026-09-16',quantity:'1',billableUnits:'9'});
+ const result={lines};
+ const balance=sheetWorksiteBalances(source,result);
+ const rows=groupMachineRows(source,sheetRows(source,result),false);
+ assert.deepEqual(rows.map(balance),['1','—','1']);
+ assert.equal(balance(manualSheetRows(source)[0]),'—');
+ assert.equal(sheetWorksiteBalances(source,{lines:[]})(rows[0]),'—');
 });
 test('an exclusive return applies on its date and survives excluded days; a later return never labels earlier rows',()=>{
  const {source,lines}=movementCase();
