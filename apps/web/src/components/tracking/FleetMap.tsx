@@ -18,8 +18,8 @@ function fit(map: MapInstance, points: Point[]) {
  if (!points.length) return;
  map.fitBounds([[Math.min(...points.map(p => p.longitude)), Math.min(...points.map(p => p.latitude))], [Math.max(...points.map(p => p.longitude)), Math.max(...points.map(p => p.latitude))]], { padding: 80, maxZoom: 17, duration: 500 });
 }
-export default function FleetMap({ mapboxToken, fleet, selectedId, history, journeys, follow, fitVersion, historyFitVersion, onSelect, onStopFollowing, smoothMovement = false, mapMatch, smoothRoute = true, unconfirmedRoute = false }: {
- mapboxToken: string; fleet: FleetState | null; selectedId: number | null; history: RouteHistory | null; journeys?: Journey[];
+export default function FleetMap({ className, mapboxToken, fleet, selectedId, history, journeys, follow, fitVersion, historyFitVersion, onSelect, onStopFollowing, smoothMovement = false, mapMatch, smoothRoute = true, unconfirmedRoute = false }: {
+ className?:string; mapboxToken: string; fleet: FleetState | null; selectedId: number | null; history: RouteHistory | null; journeys?: Journey[];
  unconfirmedRoute?: boolean; smoothRoute?: boolean; smoothMovement?: boolean; mapMatch?: MapMatch | null;
  follow: boolean; fitVersion: number; historyFitVersion: number; onSelect: (id: number) => void; onStopFollowing: () => void;
 }) {
@@ -28,12 +28,17 @@ export default function FleetMap({ mapboxToken, fleet, selectedId, history, jour
  const callbacks = useRef({ onSelect, onStopFollowing }); callbacks.current = { onSelect, onStopFollowing };
  const [ready, setReady] = useState(false), [error, setError] = useState(false);
  useEffect(() => {
-  let active = true; setReady(false); setError(false); didFit.current = false;
+  let active = true;
+  let resizeObserver: ResizeObserver | undefined;
+  setReady(false); setError(false); didFit.current = false;
   void loadMapbox().then(lib => {
    if (!active || !host.current) return;
    library.current = lib;
    const instance = new lib.Map({ container: host.current, accessToken: mapboxToken, style: 'mapbox://styles/mapbox/light-v11', center: [-76.5353, 3.4384], zoom: 12, attributionControl: true, scrollZoom: true });
    map.current = instance;
+   // AppShell and the touch panel resize independently of the browser window.
+   resizeObserver = new ResizeObserver(() => { if (active) instance.resize(); });
+   resizeObserver.observe(host.current);
    instance.addControl(new lib.NavigationControl({ showCompass: false }), 'top-right');
    instance.addControl(new lib.FullscreenControl(), 'top-right');
    instance.on('dragstart', () => callbacks.current.onStopFollowing());
@@ -53,6 +58,7 @@ export default function FleetMap({ mapboxToken, fleet, selectedId, history, jour
   }).catch(() => { if (active) setError(true); });
   return () => {
    active = false;
+   resizeObserver?.disconnect();
    pins.current.forEach(pin => { if (pin.frame !== null) cancelAnimationFrame(pin.frame); pin.marker.remove(); }); pins.current.clear(); previous.current.clear();
    map.current?.remove(); map.current = null;
   };
@@ -127,5 +133,5 @@ export default function FleetMap({ mapboxToken, fleet, selectedId, history, jour
   if (ready && map.current && historyFitVersion && history) fit(map.current, history.segments.flat());
   // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [ready, historyFitVersion]);
- return <div>{error ? <Alert color="orange" mb="sm">No fue posible cargar Mapbox. El historial GPS permanece guardado.</Alert> : null}<div ref={host} className={classes.map} role="region" aria-label="Mapa Mapbox de flota y recorridos" /></div>;
+ return <div>{error ? <Alert color="orange" mb="sm">No fue posible cargar Mapbox. El historial GPS permanece guardado.</Alert> : null}<div ref={host} className={`${classes.map} ${className||''}`} role="region" aria-label="Mapa Mapbox de flota y recorridos" /></div>;
 }

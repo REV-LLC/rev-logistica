@@ -10,6 +10,7 @@ import type { MapMatch, MatchingUsage, RouteHistory } from './tracking-types';
 import classes from './TrackingWorkspace.module.css';
 
 type Props = {
+ compact?:boolean;
  deviceId: number | null; deviceName?: string; history: RouteHistory | null; historyError: string | null;
  range: string | null; onRangeChange: (value: string | null) => void;
  date: string; dateOptions: { value: string; label: string }[]; onDateChange: (value: string) => void;
@@ -26,7 +27,7 @@ export default function JourneyHistoryPanel(p: Props) {
  const distance = selected?.distanceMeters ?? p.history?.distanceMeters;
  const journeyTime = p.range === 'today' ? localTime : dateTime;
  const color = p.deviceId ? assetColor(p.deviceId) : '#0f766e';
- return <Paper withBorder radius="md" className={classes.routePanel} component="section" aria-label="Historial de recorridos">
+ return <Paper withBorder radius="md" className={`${classes.routePanel} ${p.compact?classes.routeCompact:''}`} component="section" aria-label="Historial de recorridos">
   <div className={classes.routeHeader}>
    <Group gap="sm" wrap="nowrap"><span className={classes.routeIcon} style={{color}}><IconRoute size={23} /></span><div>
     <Title order={3} size="h4">{p.deviceName ? `Recorridos de ${p.deviceName}` : 'Historial de recorridos'}</Title>

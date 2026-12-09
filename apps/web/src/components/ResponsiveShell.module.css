@@ -51,3 +51,10 @@
 @media print {
   .navbar { display: none; }
 }
+
+@media(max-width:74.99em){
+ .trackingShell :global(.mantine-AppShell-main){padding-top:var(--app-shell-header-offset,56px);padding-inline:0;padding-bottom:0;}
+ .trackingShell .navbar{--sidebar-glass-opacity:.96;z-index:200;}
+ .trackingShell .navbar[data-mobile-opened='false']{transform:translateX(calc(-100% - var(--sidebar-edge-gap) - 40px));visibility:hidden;pointer-events:none;}
+ .trackingShell .navbar[data-mobile-opened='true']{transform:translateX(0);visibility:visible;pointer-events:auto;}
+}
