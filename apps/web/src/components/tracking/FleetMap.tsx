@@ -18,8 +18,8 @@ function fit(map: MapInstance, points: Point[]) {
  if (!points.length) return;
  map.fitBounds([[Math.min(...points.map(p => p.longitude)), Math.min(...points.map(p => p.latitude))], [Math.max(...points.map(p => p.longitude)), Math.max(...points.map(p => p.latitude))]], { padding: 80, maxZoom: 17, duration: 500 });
 }
-export default function FleetMap({ className, mapboxToken, fleet, selectedId, history, journeys, follow, fitVersion, historyFitVersion, onSelect, onStopFollowing, smoothMovement = false, mapMatch, smoothRoute = true, unconfirmedRoute = false }: {
- className?:string; mapboxToken: string; fleet: FleetState | null; selectedId: number | null; history: RouteHistory | null; journeys?: Journey[];
+export default function FleetMap({ showDirectionArrows = false, className, mapboxToken, fleet, selectedId, history, journeys, follow, fitVersion, historyFitVersion, onSelect, onStopFollowing, smoothMovement = false, mapMatch, smoothRoute = true, unconfirmedRoute = false }: {
+ showDirectionArrows?:boolean; className?:string; mapboxToken: string; fleet: FleetState | null; selectedId: number | null; history: RouteHistory | null; journeys?: Journey[];
  unconfirmedRoute?: boolean; smoothRoute?: boolean; smoothMovement?: boolean; mapMatch?: MapMatch | null;
  follow: boolean; fitVersion: number; historyFitVersion: number; onSelect: (id: number) => void; onStopFollowing: () => void;
 }) {
@@ -52,6 +52,7 @@ export default function FleetMap({ className, mapboxToken, fleet, selectedId, hi
     for (const id of ['raw', 'matched']) {
      instance.addSource(id, { type: 'geojson', data: lines([]) });
      instance.addLayer({ id, type: 'line', source: id, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2563eb', 'line-width': id === 'matched' ? 5 : 4, 'line-opacity': id === 'matched' ? .95 : .6, ...(id === 'raw' ? { 'line-dasharray': [2, 2] } : {}) } });
+     instance.addLayer({ id: `${id}-direction`, type: 'symbol', source: id, layout: { visibility: 'none', 'symbol-placement': 'line', 'symbol-spacing': 85, 'text-field': '▶', 'text-size': 15, 'text-keep-upright': false, 'text-rotation-alignment': 'map', 'text-pitch-alignment': 'map', 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#2563eb', 'text-halo-width': 2 } });
     }
     setReady(true);
    });
@@ -121,9 +122,13 @@ export default function FleetMap({ className, mapboxToken, fleet, selectedId, hi
   const raw = mapMatch?.segments.length ? [] : (history?.segments || []).map(segment => smoothRoute ? simplifyGpsPath(segment) : segment);
   map.current.getSource('raw')?.setData(lines(raw)); map.current.getSource('matched')?.setData(lines(mapMatch?.segments || []));
   const color = assetColor(history?.deviceId ?? mapMatch?.deviceId ?? selectedId ?? 0);
-  for (const id of ['raw', 'matched']) map.current.setPaintProperty(id, 'line-color', color);
+  for (const id of ['raw', 'matched']) {
+   map.current.setPaintProperty(id, 'line-color', color);
+   map.current.setLayoutProperty(`${id}-direction`, 'visibility', showDirectionArrows ? 'visible' : 'none');
+   map.current.setPaintProperty(`${id}-direction`, 'text-halo-color', color);
+  }
   map.current.setPaintProperty('raw', 'line-dasharray', unconfirmedRoute ? [2, 2] : [1, 0]);
- }, [ready, history, mapMatch, smoothRoute, unconfirmedRoute, selectedId]);
+ }, [ready, history, mapMatch, smoothRoute, unconfirmedRoute, selectedId, showDirectionArrows]);
  useEffect(() => {
   if (ready && map.current && fleet) fit(map.current, [...fleet.places, ...fleet.devices.flatMap(d => d.position ? [d.position] : [])]);
   // Explicit camera action; telemetry updates preserve the current zoom.

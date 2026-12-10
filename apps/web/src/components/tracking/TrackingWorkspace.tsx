@@ -34,6 +34,8 @@ function periodStart(range: string, now: number, date: string) {
 
 export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, localViews = true }: { readOnly?: boolean; pilotDeviceId?: number; localViews?: boolean }) {
   const touch = useMediaQuery('(max-width: 74.99em)');
+  const phone = useMediaQuery('(max-width: 43.74em)');
+  const [phoneJourneyMode,setPhoneJourneyMode] = useState(false);
   const [touchExpanded,setTouchExpanded] = useState(false);
   const router = useRouter();
   const search = useSearchParams();
@@ -86,11 +88,12 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
   }, [history, visibleJourneys]);
 
   useEffect(() => {
-    if (localViews) { setFollow(false); setFit(n => n + 1); }
-  }, [localViews, liveView]);
+    if (localViews) { setFollow(touch && liveView); setFit(n => n + 1); }
+  }, [localViews, liveView, touch]);
 
   const select = useCallback((id: number) => {
     const params = new URLSearchParams(search.toString()); params.set('truck', String(id));
+    setPhoneJourneyMode(false);
     router.replace(`?${params}`, { scroll: false }); setFollow(true);
   },[router,search]);
 
@@ -237,21 +240,23 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
   const device = fleet?.devices.find(d => d.id === selectedId);
   const invalidSelection = selectedId !== null && fleet !== null && !device;
 
+  const journeyIndex=history?.deviceId===selectedId ? (history.journeys||[]).findIndex(j=>j.id===selectedJourneyId) : -1;
+  const routeFocused=phone&&phoneJourneyMode&&!liveView&&journeyIndex>=0;
   const changeView=(value:string)=>{
     const params=new URLSearchParams(search.toString());
     if(value==='live')params.delete('view');else params.set('view',value);
-    setFollow(false);setFit(n=>n+1);setTouchExpanded(value==='journeys');
+    setPhoneJourneyMode(false);setFollow(touch&&value==='live');setFit(n=>n+1);setTouchExpanded(value==='journeys');
     router.replace(`?${params}`,{scroll:false});
   };
   const historyPanel=(!liveView ? <JourneyHistoryPanel compact={touch} deviceId={selectedId} deviceName={device?.name} history={history} historyError={historyError}
       range={range} onRangeChange={setRange} date={historyDate} dateOptions={dateOptions} onDateChange={setHistoryDate}
-      selectedJourneyId={selectedJourneyId} onSelectJourney={id=>{setSelectedJourneyId(id);setTouchExpanded(false);setFollow(false);setHistoryFit(n=>n+1);}}
-      onFit={()=>{setFollow(false);setHistoryFit(n=>n+1);}} canFit={Boolean(mapHistory?.pointCount && config?.mapboxToken)}
+      selectedJourneyId={selectedJourneyId} onSelectJourney={id=>{setSelectedJourneyId(id);setPhoneJourneyMode(Boolean(id));setTouchExpanded(false);setFollow(false);setHistoryFit(n=>n+1);}}
+      onFit={()=>{setPhoneJourneyMode(Boolean(selectedJourneyId));setFollow(false);setHistoryFit(n=>n+1);}} canFit={Boolean(mapHistory?.pointCount && config?.mapboxToken)}
       showTraceControls={true} roadMatching={selectedCadence.roadMatching} matchingAvailable={Boolean(config?.mapMatchingAvailable)}
       autoMatching={autoMatching} onTraceChange={value=>{setAutoMatching(value==='roads');if(value==='gps'){setMapMatch(null);setSmoothRoute(false);}}}
       matching={matching} match={mapMatch} usage={matchingUsage} matchingError={matchingError} cadenceSeconds={selectedCadence.intervalSeconds}
       smoothRoute={smoothRoute} onToggleSmooth={()=>setSmoothRoute(value=>!value)} /> : null);
-  const mapView=(config?.mapboxToken ? <FleetMap className={touch?touchClasses.mapCanvas:undefined} mapboxToken={config.mapboxToken} fleet={mapFleet} selectedId={selectedId} history={liveView ? null : mapHistory} journeys={liveView ? undefined : visibleJourneys}
+  const mapView=(config?.mapboxToken ? <FleetMap showDirectionArrows={routeFocused} className={touch?touchClasses.mapCanvas:undefined} mapboxToken={config.mapboxToken} fleet={mapFleet} selectedId={selectedId} history={liveView ? null : mapHistory} journeys={liveView ? undefined : visibleJourneys}
           smoothMovement={smoothMovement} smoothRoute={smoothRoute} unconfirmedRoute={autoMatching && selectedCadence.roadMatching && Boolean(config?.mapMatchingAvailable) && !mapMatch?.segments.length} mapMatch={liveView ? null : mapMatch} follow={follow} fitVersion={fit} historyFitVersion={historyFit} onSelect={select} onStopFollowing={() => setFollow(false)} /> :
           <Paper withBorder p="xl" radius="md"><Stack align="flex-start"><IconMap2 size={34} /><Title order={3}>Seguimiento Traccar disponible</Title>
             <Text size="sm">{configError || (config ? 'La vista de mapa está pendiente de activación.' : 'Preparando mapa…')}</Text>
@@ -259,9 +264,9 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
   if (denied) return <Alert color="red" title="Acceso no disponible">Tu sesión o tus permisos de seguimiento cambiaron. Inicia sesión nuevamente.</Alert>;
 
   if (touch && localViews) return <TouchTrackingWorkspace fleet={fleet} device={device} clock={clock} liveView={liveView}
-    follow={follow} fleetError={fleetError} invalidSelection={invalidSelection} expanded={touchExpanded}
+    routeFocused={routeFocused} routeLabel={`Recorrido ${journeyIndex+1}`} fleetError={fleetError} invalidSelection={invalidSelection} expanded={touchExpanded}
     map={mapView} history={historyPanel} advanced={!readOnly?<><Button variant="subtle" onClick={()=>setShowNative(v=>!v)}>{showNative?'Cerrar panel avanzado':'Abrir panel avanzado Traccar'}</Button>{showNative?<NativeTrackingPanel/>:null}</>:null} onSelect={select} onViewChange={changeView} onExpand={setTouchExpanded}
-    onToggleFollow={()=>setFollow(value=>!value)} onFit={()=>{setFollow(false);setFit(n=>n+1);}} onRetry={()=>setRefresh(n=>n+1)}/>;
+    onExitRoute={()=>{setPhoneJourneyMode(false);setTouchExpanded(true);}} onFit={()=>{setFollow(false);setFit(n=>n+1);}} onRetry={()=>setRefresh(n=>n+1)}/>;
 
   return <Stack gap="md">
     <PageHeaderCard title={localViews ? (liveView ? 'Ubicaciones en vivo' : 'Recorridos') : pilotDeviceId ? 'Prueba de seguimiento · ZNN938' : 'Flota y recorridos'} description={localViews ? (liveView ? 'Clientes y últimas ubicaciones GPS de nuestros activos.' : 'Historial de movimiento y paradas de los últimos 30 días.') : pilotDeviceId ? 'SinoTrack · GPS real · Recorrido del día · Prueba local' : 'Ubicación actual e historial GPS de los camiones.'}
