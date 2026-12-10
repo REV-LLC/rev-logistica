@@ -40,6 +40,7 @@ export type AttendanceJournal = {
     id: string;
     kind: string;
     status: string;
+    reasons?: string[];
     occurredAt: string;
     latitude: number;
     longitude: number;

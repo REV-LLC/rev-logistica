@@ -22,6 +22,7 @@ import {
   attendanceCorrectionIso,
 } from "@/lib/attendance-review-time";
 import type { AttendanceJournal as Journal } from "./attendance-types";
+import AttendancePunchReasons from "./AttendancePunchReasons";
 import AttendanceEvidencePhoto from "./AttendanceEvidencePhoto";
 import AttendanceLocationMap from "./AttendanceLocationMap";
 import { statusLabels } from "@/lib/attendance";
@@ -188,6 +189,10 @@ export default function AttendanceReportReviewModal({
                       )
                       .map((punch) => (
                         <Stack key={punch.id} gap="xs">
+                          <AttendancePunchReasons
+                            status={punch.status}
+                            reasons={punch.reasons}
+                          />
                           <div className={styles.media}>
                             <AttendanceLocationMap
                               compact
