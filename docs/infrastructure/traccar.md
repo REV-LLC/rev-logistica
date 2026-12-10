@@ -1,3 +1,5 @@
+> Archivo histórico del piloto de octubre. Desde el 10 de diciembre de 2026, REV recibe únicamente GPS independientes por H02; las tablets están retiradas y OsmAnd desactivado. Configuración vigente: [Mapbox y Valhalla](tracking-mapbox-valhalla-production.md#standalone-gps-only--10-december-2026).
+
 # Seguimiento de camiones: piloto Traccar
 
 Configurado en Railway el 9 de octubre de 2026. El piloto captura ubicación

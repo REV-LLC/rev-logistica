@@ -61,3 +61,9 @@ test('client and server use identical schedule boundaries and device classificat
   const server=devicePolicy(rev,id,at(date)),client=refreshPolicy({...rev,timeZone:'America/Bogota'},id,at(date));assert.equal(client.intervalSeconds,server.intervalSeconds);assert.equal(client.roadMatching,server.roadMatching);
  }
 });
+
+test('REV road tracking contains the standalone GPS and excludes the retired tablet',()=>{
+ assert.deepEqual(rev.vehicleIds,[3]);
+ assert.equal(devicePolicy(rev,3,at('2026-12-10T09:00:00-05:00')).roadMatching,true);
+ assert.equal(devicePolicy(rev,2,at('2026-12-10T09:00:00-05:00')).roadMatching,false);
+});

@@ -1,3 +1,5 @@
+> Documento histórico de la migración inicial. La configuración vigente usa Mapbox/Valhalla y únicamente GPS independientes: [configuración actual](tracking-mapbox-valhalla-production.md). Las tablets 1 y 2 están retiradas y OsmAnd desactivado desde el 10 de diciembre de 2026.
+
 # Seguimiento de flota con SinoTrack y Traccar
 
 Publicación autorizada el 25 de noviembre de 2026 en `/transport/tracking` de REV.
