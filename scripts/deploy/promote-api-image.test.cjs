@@ -520,3 +520,54 @@ test('production-only keeps exact-source CI and successful image build requireme
     await assert.rejects(promote(f.c,f.clients,f.options));assert.equal(f.mutations.length,0);
   }
 });
+
+function failedPullWithLiveBaseline(action = 'staging') {
+  const f = fixture(action, { GHCR_PULL_USERNAME: 'read-only-user', GHCR_PULL_TOKEN: 'renewed-private-credential' });
+  f.instance.source.image = NEW;
+  f.instance.latestDeployment = { ...structuredClone(f.previous), id: uuid(9), status: 'FAILED', deploymentStopped: true,
+    meta: { image: NEW } };
+  return f;
+}
+test('staging retries a failed image pull with renewed credentials and its sole verified live baseline', async () => {
+  const f = failedPullWithLiveBaseline();
+  const e = await promote(f.c, f.clients, f.options);
+  assert.equal(e.success, true);
+  assert.equal(e.activeBaselineRecovered, true);
+  assert.equal(e.previousAttemptDeploymentId, uuid(9));
+  assert.equal(e.previousDeploymentId, f.previous.id);
+  assert.equal(e.previousImageRef, OLD);
+  assert.equal(e.previousImageDigest, OLD.split('@')[1]);
+  assert.equal(f.mutations.length, 1);
+  assert.equal(f.mutations[0].variables.patch.services[f.c.serviceId].deploy.registryCredentials.password, 'renewed-private-credential');
+  assert.equal(f.healthCalls.length, 2);
+  assert.doesNotMatch(JSON.stringify(f.writes), /renewed-private-credential/);
+});
+for (const [name, change] of Object.entries({
+  'no live baseline': f => { f.instance.activeDeployments = []; },
+  'stopped baseline': f => { f.instance.activeDeployments[0].deploymentStopped = true; },
+  'multiple live baselines': f => { f.instance.activeDeployments.push({ ...structuredClone(f.previous), id: uuid(8) }); },
+  'wrong baseline environment': f => { f.instance.activeDeployments[0].environmentId = uuid(99); },
+  'unverified running digest': f => { f.instance.activeDeployments[0].meta.imageDigest = 'sha256:' + 'f'.repeat(64); },
+  'foreign configured image': f => { f.instance.source.image = 'ghcr.io/other/api@sha256:' + 'a'.repeat(64); },
+  'foreign attempted image': f => { f.instance.latestDeployment.meta.image = 'ghcr.io/other/api@sha256:' + 'a'.repeat(64); },
+  'unhealthy baseline': f => { f.healthBody = { ok: false, service: 'rev-logistica-api' }; },
+  'missing refreshed credentials': f => { f.c.pullToken = null; },
+})) test(`failed staging pull cannot recover with ${name}`, async () => {
+  const f = failedPullWithLiveBaseline(); change(f);
+  await assert.rejects(promote(f.c, f.clients, f.options));
+  assert.equal(f.mutations.length, 0);
+});
+test('production still rejects a failed latest deployment despite an older live image', async () => {
+  const f = failedPullWithLiveBaseline('production');
+  await assert.rejects(promote(f.c, f.clients, f.options), /successful baseline/);
+  assert.equal(f.mutations.length, 0);
+});
+
+test('staging can retry after a failed native rollback while its old image is still serving', async () => {
+ const f = failedPullWithLiveBaseline();
+ f.instance.latestDeployment.meta.image = OLD;
+ const e = await promote(f.c, f.clients, f.options);
+ assert.equal(e.success, true);
+ assert.equal(e.previousImageRef, OLD);
+ assert.equal(e.previousDeploymentId, f.previous.id);
+});

@@ -143,3 +143,9 @@ production promotion interval: sequential staging adds a real validation gate,
 so avoiding a second build does not imply the whole release is faster than two
 parallel builds in every run. Report observed reductions only after a successful
 controlled deployment; pending activation has no measured speedup.
+
+### Retrying a staging image pull after credential rotation
+
+A failed latest pull can coexist with a healthy previous staging instance. The staging job can retry with refreshed registry credentials only when Railway confirms exactly one running SUCCESS baseline in the intended service/environment, its immutable image belongs to the expected private repository and matches the observed digest, the configured and failed images belong to that repository, and the API health check passes. Evidence records the running baseline and failed attempt separately; recovery never treats the failed configured image as a rollback target.
+
+Production retains its successful-latest-baseline requirement and still requires successful staging evidence for the exact released digest. Missing credentials, multiple/stopped baselines, invalid provenance or health failure stop before any mutation.
