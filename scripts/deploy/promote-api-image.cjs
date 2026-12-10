@@ -279,10 +279,31 @@ async function promote(c, clients, { readEvidence, writeEvidence,
   const inFlight = before.latestDeployment;
   if (inFlight && !['SUCCESS', 'FAILED', 'CRASHED', 'REMOVED', 'SKIPPED'].includes(inFlight.status)) fail('Another deployment is in progress');
 
-  const old = before.latestDeployment;
+  let old = before.latestDeployment;
+  let activeBaselineRecovered = false;
   if (old) {
     if (!UUID.test(old.id || '')) fail('Baseline deployment ID is invalid');
     assertDeployment(c, old, old.id);
+  }
+  // A failed registry pull can leave latestDeployment failed while Railway
+  // continues serving the previous verified image. Staging may retry with
+  // refreshed pull credentials only when that sole live baseline is provable.
+  if (c.action === 'staging' && old && ['FAILED', 'CRASHED'].includes(old.status) &&
+      old.deploymentStopped === true && c.pullToken && !before.source?.repo) {
+    imageDigest(before.source?.image, c.imageRepository);
+    imageDigest(old.meta?.image, c.imageRepository);
+    const active = (before.activeDeployments || []).filter(d => d.deploymentStopped === false);
+    if (active.length === 1 && active[0].status === 'SUCCESS' && active[0].id !== old.id) {
+      const baseline = active[0];
+      if (!UUID.test(baseline.id || '')) fail('Active baseline deployment ID is invalid');
+      assertDeployment(c, baseline, baseline.id);
+      if (observedDigest(baseline) !== imageDigest(baseline.meta?.image, c.imageRepository))
+        fail('Active staging baseline image digest is not verified');
+      const body = await clients.health(c.healthUrl);
+      if (body?.ok !== true || body.service !== 'rev-logistica-api') fail('Active staging baseline is not healthy');
+      old = baseline;
+      activeBaselineRecovered = true;
+    }
   }
   if (c.action !== 'rollback' && old && old.status !== 'SUCCESS') fail('A successful baseline deployment is required before changing images');
   if (c.action === 'production' && before.source?.image) {
@@ -327,9 +348,10 @@ async function promote(c, clients, { readEvidence, writeEvidence,
     projectId: c.projectId, serviceId: c.serviceId, environmentId: c.environmentId,
     sourceSha: c.sourceSha, sourceTree: c.sourceTree, ciRunId: c.ciRunId, buildRunId: c.buildRunId,
     imageRef: target, imageDigest: nativeRollback ? nativeRollback.digest : imageDigest(target, c.imageRepository),
-    previousImageRef: before.source?.image?.startsWith(`${c.imageRepository}@`) ? before.source.image : null,
+    previousImageRef: activeBaselineRecovered ? old.meta.image : before.source?.image?.startsWith(`${c.imageRepository}@`) ? before.source.image : null,
+    ...(activeBaselineRecovered ? { activeBaselineRecovered: true, previousAttemptDeploymentId: before.latestDeployment.id } : {}),
     previousSourceKind: before.source?.image ? 'image' : before.source?.repo ? 'git' : 'none',
-    previousDeploymentId: before.latestDeployment?.id || null, phase: 'preflight',
+    previousDeploymentId: old?.id || null, phase: 'preflight',
     previousImageDigest: observedDigest(old) || null, previousGitSource,
     rollbackKind: before.source?.image ? 'registry-digest' : nativeRecoveryAvailable ? 'railway-native' : 'operator-required',
   };
