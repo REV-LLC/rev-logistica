@@ -47,6 +47,7 @@ import classes from '@/components/WarehouseInventoryPageClient.module.css';
 import glass from '@/components/InventoryGlass.module.css';
 import WarehouseAssetsView, { type OwnerAssetsResponse } from '@/components/WarehouseAssetsView';
 import WarehouseBulkView from '@/components/WarehouseBulkView';
+import ProviderBalancePdfButton from '@/components/ProviderBalancePdfButton';
 
 interface InventoryResponse {
   warehouseId: string;
@@ -943,10 +944,13 @@ export default function WarehouseInventoryPageClient({
     : inventoryView === 'BULK' ? totalBulkCount : (data?.serial.length ?? 0);
   const inventoryItemLabel = isProviderDetail ? 'referencias y equipos' : inventoryView === 'BULK' ? 'referencias' : 'equipos';
 
-  const renderWarehouseActions = (warehouse: Warehouse) => <TableRowActions actions={[
+  const renderWarehouseActions = (warehouse: Warehouse) => <Group gap={6} justify="flex-end" wrap="nowrap"><TableRowActions actions={[
     { key: 'edit', kind: 'edit', label: `Editar ${warehouse.name}`, onClick: () => openEdit(warehouse) },
     { key: 'view', kind: 'view', label: `Ver inventario de ${warehouse.name}`, onClick: () => openWarehouseDetail(warehouse.id) },
-  ]} />;
+  ]} />
+    {warehouse.type === 'ALLY' ? <ProviderBalancePdfButton compact providerId={warehouse.ownerCompanyId}
+      providerName={warehouse.ownerCompany?.name ?? ownerById.get(warehouse.ownerCompanyId)?.name ?? 'Proveedor'} /> : null}
+  </Group>;
 
   const warehouseCards = useMemo(
     () =>
@@ -1221,6 +1225,9 @@ export default function WarehouseInventoryPageClient({
                     >
                       <IconEdit size={17} />
                     </ActionIcon>
+                  </Group>
+                  <Group justify="flex-end">
+                    <ProviderBalancePdfButton providerId={selectedWarehouse.ownerCompanyId} providerName={selectedWarehouse.ownerName} />
                   </Group>
                 </Stack>
               ) : (
