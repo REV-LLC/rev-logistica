@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import { Alert, Button, Checkbox, Group, Popover, Stack, Text } from '@mantine/core';
 import { IconDownload } from '@tabler/icons-react';
+import { downloadPdfBlob } from '@/lib/pdf-download';
 import { balancePdfColumns, defaultBalancePdfColumns, type BalancePdfColumn, type WorksiteBalancePdfData } from '@/lib/worksite-balance-pdf';
 
 export default function WorksiteBalancePdfButton(data: WorksiteBalancePdfData) {
@@ -18,11 +19,7 @@ export default function WorksiteBalancePdfButton(data: WorksiteBalancePdfData) {
     try {
       const { createWorksiteBalancePdf, worksiteBalancePdfFilename } = await import('@/lib/worksite-balance-pdf');
       const blob = await createWorksiteBalancePdf(data, { columns });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url; link.download = worksiteBalancePdfFilename(data);
-      document.body.appendChild(link); link.click(); link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadPdfBlob(blob, worksiteBalancePdfFilename(data));
       setOpened(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo generar el PDF. Intenta nuevamente.');
