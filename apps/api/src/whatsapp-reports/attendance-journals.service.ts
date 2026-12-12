@@ -251,6 +251,7 @@ export class AttendanceJournalsService {
               id: true,
               kind: true,
               status: true,
+              reasons: true,
               occurredAt: true,
               latitude: true,
               longitude: true,

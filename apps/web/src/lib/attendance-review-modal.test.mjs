@@ -145,10 +145,16 @@ async function fixture(overrides = {}, fail = false) {
   };
 }
 
-test('review modal displays corrected presence and retains original timestamps as evidence', async () => {
+test("review modal displays corrected presence and retains original timestamps as evidence", async () => {
   const f = await fixture({
-    enteredAt: '2026-11-14T12:00:00Z', leftAt: '2026-11-17T21:00:00Z',
-    effective: { enteredAt: '2026-11-14T12:00:00Z', leftAt: '2026-11-14T21:00:00Z', hours: 9, corrected: true },
+    enteredAt: "2026-11-14T12:00:00Z",
+    leftAt: "2026-11-17T21:00:00Z",
+    effective: {
+      enteredAt: "2026-11-14T12:00:00Z",
+      leftAt: "2026-11-14T21:00:00Z",
+      hours: 9,
+      corrected: true,
+    },
   });
   assert.match(f.container.textContent, /Presencia reportada: 9.00/);
   assert.match(f.container.textContent, /Registro original:/);
@@ -343,5 +349,48 @@ test("missing or invalid GPS never becomes an invented location; zero coordinate
   assert.equal(
     new URL(zero.container.querySelector("iframe").src).searchParams.get("q"),
     "0,0",
+  );
+});
+
+test("reviewing a pending PWA entry explains the failed checks next to its evidence", async () => {
+  const f = await fixture({
+    punches: [
+      {
+        id: "pending-entry",
+        kind: "CHECK_IN",
+        status: "PENDING",
+        occurredAt: "2026-11-18T12:00:00Z",
+        latitude: 3.43,
+        longitude: -76.53,
+        accuracyMeters: 120,
+        reasons: [
+          "FACE_MISMATCH",
+          "LOW_LOCATION_ACCURACY",
+          "WORKSITE_LOCATION_MISSING",
+        ],
+      },
+    ],
+  });
+  assert.match(f.container.textContent, /El rostro no coincidió/);
+  assert.match(f.container.textContent, /Ubicación poco precisa/);
+  assert.match(f.container.textContent, /Obra sin ubicación configurada/);
+});
+test("legacy pending punches without reasons explain that evidence needs review", async () => {
+  const f = await fixture({
+    punches: [
+      {
+        id: "legacy",
+        kind: "CHECK_OUT",
+        status: "PENDING",
+        occurredAt: "2026-11-18T20:00:00Z",
+        latitude: 3.43,
+        longitude: -76.53,
+        accuracyMeters: 12,
+      },
+    ],
+  });
+  assert.match(
+    f.container.textContent,
+    /No hay un motivo registrado disponible/,
   );
 });
