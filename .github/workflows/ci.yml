@@ -18,6 +18,7 @@ permissions:
 
 jobs:
   build:
+    needs: historical-corrections
     name: Build API and Web
     runs-on: ubuntu-latest
 
