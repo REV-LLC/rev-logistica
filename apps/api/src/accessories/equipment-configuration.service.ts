@@ -1,3 +1,4 @@
+import { deleteInventoryCacheKeys } from '../inventory/inventory-cache';
 import {
   BadRequestException,
   ConflictException,
@@ -220,7 +221,7 @@ export class EquipmentConfigurationService {
         const asset = await this.prisma.asset.findUnique({ where: { id: owner.assetId }, select: { warehouseCurrentId: true } });
         if (asset?.warehouseCurrentId) {
           const key = `inventory:warehouse:${asset.warehouseCurrentId}`;
-          await Promise.all([key, `${key}:default`, `${key}:include-zero`].map(key => this.cache!.del(key))).catch(() => undefined);
+          await deleteInventoryCacheKeys(this.prisma, this.cache, [key, `${key}:default`, `${key}:include-zero`]).catch(() => undefined);
         }
       }
       return saved;

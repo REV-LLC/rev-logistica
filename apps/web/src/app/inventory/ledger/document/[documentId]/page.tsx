@@ -67,6 +67,7 @@ const PRINT_LINES_PER_PAGE = 20;
 type DocumentDetail = {
   performedByEmployeeName?: string | null;
   correctionVersion?: number;
+  historicalCorrectionsEnabled?: boolean;
   correction?: { id: string; reason: string; actorLabel: string; confirmedAt: string | null; appliedAt: string; pdf: { fileId: string; archivedFileIds: string[] } } | null;
   id: string;
   type: string;
@@ -1428,7 +1429,7 @@ export default function DocumentDetailPage() {
               </Text> : null}
             </div>
             <Group gap="xs" className={styles.documentActions}>
-              {canCorrectRemission(document, userRole) ? <Button variant="light" color="orange" onClick={() => setCorrectionOpen(true)}>Corregir remisión</Button> : null}
+              {document?.historicalCorrectionsEnabled === true && canCorrectRemission(document, userRole) ? <Button variant="light" color="orange" onClick={() => setCorrectionOpen(true)}>Corregir remisión</Button> : null}
               {canDecide && document?.status === 'DRAFT' ? (
                 <>
                   <Button

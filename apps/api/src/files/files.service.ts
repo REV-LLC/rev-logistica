@@ -13,7 +13,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { DocumentStatus, DocumentType, Role } from '@prisma/client';
+import { DocumentStatus, DocumentType, Prisma, Role } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import sharp from 'sharp';
 import type { Readable } from 'stream';
@@ -427,7 +427,8 @@ export class FilesService {
     await this.documentPdfSnapshots.refresh(documentId);
 
     try {
-      await this.documentEmails.sendDraftIfNeeded(documentId);
+      const current = await this.prisma.document.findUnique({ where: { id: documentId }, select: { status: true } });
+      if (current?.status === DocumentStatus.DRAFT) await this.documentEmails.sendDraftIfNeeded(documentId);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(
@@ -495,96 +496,70 @@ export class FilesService {
     };
   }
 
-  async deleteFile(fileId: string, user: { id: string; role: Role }) {
-    if (
-      (await this.prisma.whatsappReportEvidence.count({
-        where: { fileObjectId: fileId },
-      })) ||
-      (await this.prisma.whatsappInboundMessage.count({
-        where: { evidenceFileObjectId: fileId },
-      }))
-    ) {
-      throw new ForbiddenException(
-        'La evidencia de WhatsApp debe conservarse con su reporte.',
-      );
+  private async assertEvidenceRemovable(fileId: string) {
+    if ((await this.prisma.whatsappReportEvidence.count({ where: { fileObjectId: fileId } })) ||
+      (await this.prisma.whatsappInboundMessage.count({ where: { evidenceFileObjectId: fileId } }))) {
+      throw new ForbiddenException('La evidencia de WhatsApp debe conservarse con su reporte.');
     }
+  }
 
-    const file = await this.prisma.fileObject.findUnique({
-      where: { id: fileId },
-      select: {
-        id: true,
-        entityType: true,
-        entityId: true,
-        objectKey: true,
-      },
+  /** Claim before contacting object storage. Corrections use this same document lock.
+   * A failed delete retains the claim so a correction cannot archive a missing object;
+   * deleting again is safe and completes that interrupted operation. */
+  private async claimDocumentDeletion(file: { id: string; documentId: string | null; entityType: string | null; entityId: string | null }, user?: { id: string; role: Role }) {
+    const documentId = file.documentId ?? (file.entityType === 'DOCUMENT' ? file.entityId : null);
+    if (!documentId) return null;
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM "Document" WHERE id=${documentId} FOR UPDATE`);
+      const [current, document] = await Promise.all([
+        tx.fileObject.findUnique({ where: { id: file.id } }),
+        tx.document.findUnique({ where: { id: documentId }, select: { correctionVersion: true, status: true, createdBy: true } }),
+      ]);
+      if (!current) return documentId;
+      if (current.historicalEvidence || current.fileType === 'ARCHIVED_DOCUMENT_PDF' ||
+        (current.fileType === 'GENERATED_DOCUMENT_PDF' && (document?.correctionVersion ?? 0) > 0)) {
+        throw new ForbiddenException('El archivo forma parte del historial de una corrección y debe conservarse.');
+      }
+      if (user?.role === Role.DRIVER && (document?.status !== DocumentStatus.DRAFT || document.createdBy !== user.id)) {
+        throw new ForbiddenException('Solo puedes eliminar archivos de tus borradores.');
+      }
+      await tx.fileObject.update({ where: { id: file.id }, data: { deletionPendingAt: current.deletionPendingAt ?? new Date() } });
+      return documentId;
     });
-    if (!file) throw new NotFoundException('File not found');
-    if (!file.entityType || !file.entityId) {
-      throw new BadRequestException('File is not linked to a removable entity');
-    }
-    await this.assertEntityAccess(
-      file.entityType,
-      file.entityId,
-      user,
-      'write',
-    );
+  }
 
+  private async removeStoredFile(file: { id: string; objectKey: string | null }, documentId: string | null) {
     if (file.objectKey) {
       const config = this.getR2Config();
       const client = this.createR2Client(config);
-      await client.send(
-        new DeleteObjectCommand({
-          Bucket: config.bucket,
-          Key: file.objectKey,
-        }),
-      );
-      await client.send(
-        new DeleteObjectCommand({
-          Bucket: config.bucket,
-          Key: `${file.objectKey}.thumbnail.webp`,
-        }),
-      );
+      await client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: file.objectKey }));
+      await client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: `${file.objectKey}.thumbnail.webp` }));
     }
-
-    await this.prisma.fileObject.delete({ where: { id: file.id } });
+    if (documentId) {
+      await this.prisma.$transaction(async tx => {
+        await tx.$queryRaw(Prisma.sql`SELECT id FROM "Document" WHERE id=${documentId} FOR UPDATE`);
+        await tx.fileObject.deleteMany({ where: { id: file.id, historicalEvidence: false, deletionPendingAt: { not: null } } });
+      });
+    } else {
+      await this.prisma.fileObject.deleteMany({ where: { id: file.id } });
+    }
     return { ok: true };
   }
 
+  async deleteFile(fileId: string, user: { id: string; role: Role }) {
+    await this.assertEvidenceRemovable(fileId);
+    const file = await this.prisma.fileObject.findUnique({ where: { id: fileId }, select: { id: true, documentId: true, entityType: true, entityId: true, objectKey: true } });
+    if (!file) throw new NotFoundException('File not found');
+    if (!file.entityType || !file.entityId) throw new BadRequestException('File is not linked to a removable entity');
+    await this.assertEntityAccess(file.entityType, file.entityId, user, 'write');
+    return this.removeStoredFile(file, await this.claimDocumentDeletion(file, user));
+  }
+
   async deleteFileForRetention(fileId: string) {
-    if (
-      (await this.prisma.whatsappReportEvidence.count({
-        where: { fileObjectId: fileId },
-      })) ||
-      (await this.prisma.whatsappInboundMessage.count({
-        where: { evidenceFileObjectId: fileId },
-      }))
-    ) {
-      throw new ForbiddenException(
-        'La evidencia de WhatsApp debe conservarse con su reporte.',
-      );
-    }
-
-    const file = await this.prisma.fileObject.findUnique({
-      where: { id: fileId },
-      select: { id: true, objectKey: true },
-    });
+    await this.assertEvidenceRemovable(fileId);
+    const file = await this.prisma.fileObject.findUnique({ where: { id: fileId }, select: { id: true, documentId: true, entityType: true, entityId: true, objectKey: true } });
     if (!file) return { ok: true };
-
-    if (file.objectKey) {
-      const config = this.getR2Config();
-      const client = this.createR2Client(config);
-      await client.send(
-        new DeleteObjectCommand({ Bucket: config.bucket, Key: file.objectKey }),
-      );
-      await client.send(
-        new DeleteObjectCommand({
-          Bucket: config.bucket,
-          Key: `${file.objectKey}.thumbnail.webp`,
-        }),
-      );
-    }
-    await this.prisma.fileObject.delete({ where: { id: file.id } });
-    return { ok: true };
+    return this.removeStoredFile(file, await this.claimDocumentDeletion(file));
   }
 
   private readonly fileSelect = {
@@ -605,6 +580,8 @@ export class FilesService {
     createdAt: true,
     createdBy: true,
     providerWarehouseId: true,
+    historicalEvidence: true,
+    deletionPendingAt: true,
   } as const;
 
   private async resolveProviderWarehouseId(category: string, value?: string) {

@@ -205,7 +205,7 @@ export class DocumentPdfSnapshotService {
   async refresh(documentId: string) {
     const document = await this.loadDocument(documentId);
     const staged = await this.stage(document,
-      `document/${document.id}/generated-pdf/${randomUUID()}.pdf`, document.createdBy);
+      `document/${document.id}/generated-pdf/${randomUUID()}.pdf`, document.createdBy, (document.correctionVersion ?? 0) > 0);
     const result = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT id FROM "Document" WHERE id=${documentId} FOR UPDATE`);
       const current = await tx.document.findUnique({
@@ -228,7 +228,7 @@ export class DocumentPdfSnapshotService {
       } else {
         await tx.fileObject.deleteMany({ where: { documentId, fileType: GENERATED_DOCUMENT_PDF } });
       }
-      const created = await tx.fileObject.create({ data: staged, select: this.snapshotSelect });
+      const created = await tx.fileObject.create({ data: { ...staged, ...((current.correctionVersion ?? 0) > 0 ? { historicalEvidence: true } : {}) }, select: this.snapshotSelect });
       return { created, disposable: current.status === 'CONFIRMED' ? [] : previous };
     });
     // Draft regeneration retains the existing storage cleanup. Confirmed PDFs,

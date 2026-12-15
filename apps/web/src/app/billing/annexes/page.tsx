@@ -324,6 +324,7 @@ export default function AnnexesPage() {
         const data = historical
           ? {
               ...latest,
+              input: { ...latest.input, ...(saved?.sourceCorrectionVersion !== undefined ? { sourceCorrectionVersion: saved.sourceCorrectionVersion } : {}) },
               annexCode: saved!.annexCode,
               sourceIssues: latest.sourceIssues ?? [],
               revision: saved!.revision,
@@ -536,7 +537,7 @@ export default function AnnexesPage() {
         setOpenedDraft(draft.id);
         setSaveOpened(false);
         setAssignOpened(false);
-        setInput(draft.revisions[0].input);
+        setInput({ ...draft.revisions[0].input, ...(input?.sourceCorrectionVersion !== undefined ? { sourceCorrectionVersion: input.sourceCorrectionVersion } : {}) });
         setResult(draft.revisions[0].result);
         setDirty(false);
         setEditing(false);

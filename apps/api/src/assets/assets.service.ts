@@ -1,3 +1,4 @@
+import { deleteInventoryCacheKeys } from '../inventory/inventory-cache';
 import { assertHourMeterIncrease } from '../common/hour-meter-limit';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -681,7 +682,7 @@ export class AssetsService {
         .flatMap((id) => [`inventory:warehouse:${id}`, `inventory:warehouse:${id}:default`, `inventory:warehouse:${id}:include-zero`]);
       return [...warehouseKeys, ...worksites.map((row) => `inventory:on-site:${row.customerWorksiteId}`)];
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-    await Promise.all([...new Set(cacheKeys)].map((key) => this.cacheManager.del(key)));
+    await deleteInventoryCacheKeys(this.prisma, this.cacheManager, cacheKeys);
     return this.getAssetById(assetId);
   }
 
@@ -758,11 +759,7 @@ export class AssetsService {
     });
     if (asset.warehouseCurrentId) {
       const baseKey = `inventory:warehouse:${asset.warehouseCurrentId}`;
-      await Promise.all([
-        this.cacheManager.del(baseKey),
-        this.cacheManager.del(`${baseKey}:default`),
-        this.cacheManager.del(`${baseKey}:include-zero`),
-      ]);
+      await deleteInventoryCacheKeys(this.prisma, this.cacheManager, [baseKey, `${baseKey}:default`, `${baseKey}:include-zero`]);
     }
     return result;
   }

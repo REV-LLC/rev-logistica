@@ -1,3 +1,7 @@
+import { AnnexesModule } from '../annexes/annexes.module';
+import { RemissionCorrectionsService } from './remission-corrections.service';
+import { RemissionCorrectionPlanner } from './remission-correction-planner.service';
+import { RemissionCorrectionsController } from './remission-corrections.controller';
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { AccessoriesModule } from '../accessories/accessories.module';
@@ -14,13 +18,14 @@ import { LegacyEquipmentOriginsService } from './legacy-equipment-origins.servic
 @Module({
   imports: [
     PrismaModule,
+    AnnexesModule,
     AuthModule,
     AccessoriesModule,
     InventoryModule,
     DocumentEmailsModule,
     DocumentMessagesModule,
   ],
-  controllers: [DocumentsController, PublicDocumentsController, LegacyEquipmentOriginsController],
-  providers: [DocumentsService, LegacyEquipmentOriginsService],
+  controllers: [RemissionCorrectionsController, DocumentsController, PublicDocumentsController, LegacyEquipmentOriginsController],
+  providers: [RemissionCorrectionsService, RemissionCorrectionPlanner, DocumentsService, LegacyEquipmentOriginsService],
 })
 export class DocumentsModule {}

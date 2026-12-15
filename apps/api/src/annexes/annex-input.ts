@@ -287,6 +287,7 @@ export const annexInputSchema = z
       })
       .strict()
       .optional(),
+    sourceCorrectionVersion: z.number().int().nonnegative().optional(),
     period: z.object({ from: date, to: date, through: date }).strict(),
     policy: z
       .object({

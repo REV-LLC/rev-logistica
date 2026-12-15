@@ -1,3 +1,4 @@
+import { deleteInventoryCacheKeys, inventoryCorrectionCacheSuffix } from './inventory-cache';
 import {
   BadRequestException,
   HttpException,
@@ -142,9 +143,10 @@ export class InventoryService {
       keys.push(...this.getWarehouseCacheKeys(params.warehouseId));
     }
     if (params.customerWorksiteId) {
-      keys.push(this.getOnSiteCacheKey(params.customerWorksiteId));
+      const key = this.getOnSiteCacheKey(params.customerWorksiteId);
+      keys.push(key);
     }
-    await Promise.all(keys.map((key) => this.cacheManager.del(key)));
+    await deleteInventoryCacheKeys(this.prisma, this.cacheManager, keys);
   }
 
   /** The caller of an enclosing transaction must invoke this only after commit. */
@@ -1965,7 +1967,7 @@ export class InventoryService {
 
   async getWarehouseInventory(warehouseId: string, includeZero = false, readClient?: Prisma.TransactionClient) {
     const prisma = readClient ?? this.prisma;
-    const cacheKey = `${this.getWarehouseCacheKey(warehouseId)}:${includeZero ? 'include-zero' : 'default'}`;
+    const cacheKey = `${this.getWarehouseCacheKey(warehouseId)}:${includeZero ? 'include-zero' : 'default'}${readClient ? '' : await inventoryCorrectionCacheSuffix(this.prisma)}`;
     const cached = readClient ? undefined : await this.cacheManager.get<{
       warehouseId: string;
       bulk: BalanceReportSource['bulk'];
@@ -2393,7 +2395,7 @@ export class InventoryService {
 
   async getOnSiteInventory(customerWorksiteId: string, readClient?: Prisma.TransactionClient) {
     const prisma = readClient ?? this.prisma;
-    const cacheKey = this.getOnSiteCacheKey(customerWorksiteId);
+    const cacheKey = `${this.getOnSiteCacheKey(customerWorksiteId)}${readClient ? '' : await inventoryCorrectionCacheSuffix(this.prisma)}`;
     const cached = readClient ? undefined : await this.cacheManager.get<{
       customerWorksiteId: string;
       bulk: BalanceReportSource['bulk'];

@@ -143,6 +143,7 @@ export class AnnexSourceService {
       where: { id: customerWorksiteId },
       select: {
         id: true,
+        correctionVersion: true,
         customerId: true,
         customer: { select: { name: true } },
         worksite: { select: { name: true } },
@@ -170,7 +171,7 @@ export class AnnexSourceService {
         );
       return {
         site,
-        input: storedInput.data,
+        input: { ...storedInput.data, ...((site.correctionVersion ?? 0) > 0 ? { sourceCorrectionVersion: site.correctionVersion } : {}) },
         result: invoiced.result as unknown as ReturnType<
           typeof calculateAnnex
         >,
@@ -548,6 +549,7 @@ export class AnnexSourceService {
       input = applied.input;
       source.issues.push(...applied.issues);
     }
+    if ((site.correctionVersion ?? 0) > 0) input.sourceCorrectionVersion = site.correctionVersion;
     return {
       site,
       input,

@@ -32,6 +32,8 @@ type AttachedFile = {
   entityType: string | null;
   entityId: string | null;
   fileType: string;
+  historicalEvidence?: boolean;
+  deletionPendingAt?: string | null;
   category: string | null;
   displayName: string | null;
   originalName: string | null;
@@ -104,7 +106,7 @@ function FileActions({
           kind: 'download' as const,
           onClick: () => onDownload(file),
         },
-        ...(onRemove
+        ...(onRemove && !file.historicalEvidence && !['ARCHIVED_DOCUMENT_PDF', 'GENERATED_DOCUMENT_PDF'].includes(file.fileType)
           ? [{
               key: 'delete',
               label: `Eliminar ${fileLabel(file)}`,
