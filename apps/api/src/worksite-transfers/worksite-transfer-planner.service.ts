@@ -1,3 +1,5 @@
+import { civilDate } from '../common/civil-date';
+import { isReviewableOpening } from './worksite-transfer-sources';
 import {
   BadRequestException,
   ConflictException,
@@ -110,6 +112,86 @@ export class WorksiteTransferPlanner {
         if (!lot || lot.remaining.lt(quantity))
           throw new BadRequestException(
             'El lote seleccionado ya no tiene suficiente saldo en origen.',
+          );
+        if (isReviewableOpening(lot.row)) {
+          if (transfer.mode !== 'CORRECTION' || !item.openingReview)
+            throw new BadRequestException(
+              'Este saldo inicial requiere confirmar obra, propietario, entrega e inicio de cobro en el modo Error de oficina.',
+            );
+          const review = item.openingReview;
+          civilDate(review.originalDeliveredOn);
+          civilDate(review.billingStartsOn);
+          if (
+            review.destinationSiteId !== destination.id ||
+            review.ownerWarehouseId !== lot.row.ownerWarehouseId
+          )
+            throw new BadRequestException(
+              'La confirmación del origen no coincide con la obra o el propietario seleccionado.',
+            );
+          if (
+            review.originalDeliveredOn >
+              inventoryBusinessDay(lot.row.effectiveAt) ||
+            review.billingStartsOn < review.originalDeliveredOn ||
+            review.billingStartsOn > inventoryBusinessDay(new Date())
+          )
+            throw new BadRequestException(
+              'La entrega confirmada debe ser anterior o igual al corte; el inicio de cobro debe ser igual o posterior a la entrega y no puede ser futuro.',
+            );
+          if (
+            await tx.documentItem.count({
+              where: {
+                document: {
+                  customerWorksiteId: origin.id,
+                  status: { in: ['DRAFT', 'IN_PROGRESS'] },
+                },
+                ...(lot.row.assetId
+                  ? { assetId: lot.row.assetId }
+                  : {
+                      skuId: lot.row.skuId,
+                      assetId: null,
+                      OR: [
+                        { condition: lot.row.ownerWarehouseId },
+                        { condition: null },
+                      ],
+                    }),
+              },
+            })
+          )
+            throw new BadRequestException(
+              'El saldo inicial tiene documentos pendientes para ese material y propietario. Resuélvelos antes de conciliar.',
+            );
+          const reviewDocId = transferUuid(
+            transfer.id,
+            `opening-document:${lot.row.id}`,
+          );
+          await tx.document.create({
+            data: {
+              id: reviewDocId,
+              type: 'CUTOVER',
+              status: 'CONFIRMED',
+              createdBy: command.createdBy,
+              createdAt: transfer.createdAt,
+              docDate: new Date(`${review.originalDeliveredOn}T05:00:00Z`),
+              customerWorksiteId: origin.id,
+              consecutive: `OR-${transferCode(transfer.number)}-${req.items.indexOf(item) + 1}`,
+              notes: `ORIGEN HISTÓRICO REVISADO. Lote ${lot.row.id}. Carga ${lot.row.effectiveAt.toISOString()}. Entrega confirmada ${review.originalDeliveredOn}; cobro ${review.billingStartsOn}. Obra correcta ${destination.id}. Actor ${command.actorLabel}. Motivo ${command.reason}. No es remisión física ni firma de recepción.`,
+            },
+          });
+          lot.sourceItem = await tx.documentItem.create({
+            data: {
+              id: transferUuid(transfer.id, `opening-item:${lot.row.id}`),
+              documentId: reviewDocId,
+              skuId: lot.row.assetId ? null : lot.row.skuId,
+              assetId: lot.row.assetId,
+              quantity,
+              condition: lot.row.ownerWarehouseId,
+              createdAt: transfer.createdAt,
+            },
+          });
+          lot.issue = null;
+        } else if (item.openingReview)
+          throw new BadRequestException(
+            'La confirmación de saldo inicial no permite desbloquear una remisión normal ambigua.',
           );
         if (
           lot.sourceItem?.commercialSnapshot &&
@@ -472,14 +554,19 @@ export class WorksiteTransferPlanner {
         const id = transferUuid(transfer.id, lot.row.id),
           outItem = transferUuid(id, 'out-item'),
           outLedger = transferUuid(id, 'out-ledger');
-        const starts = historical
-          ? (rental.billingStartsOn ?? rental.deliveredOn)
-          : arrival
-            ? nextTransferDay(inventoryBusinessDay(arrival))
-            : nextTransferDay(day);
+        const openingReview = req.items.find(
+          (item) => item.sourceLedgerId === lot.row.id,
+        )?.openingReview;
+        const starts = openingReview
+          ? openingReview.billingStartsOn
+          : historical
+            ? (rental.billingStartsOn ?? rental.deliveredOn)
+            : arrival
+              ? nextTransferDay(inventoryBusinessDay(arrival))
+              : nextTransferDay(day);
         await tx.documentItem.create({
           data: {
-            conditionNote: `Propietario: ${lot.row.ownerWarehouse.name}. Remisión de origen: ${lot.row.document!.consecutive}. Entrega original: ${inventoryBusinessDay(lot.row.effectiveAt)}.`,
+            conditionNote: `${openingReview ? `SALDO INICIAL REVISADO. Lote ${lot.row.id}. Carga ${inventoryBusinessDay(lot.row.effectiveAt)} (no acredita entrega). Entrega confirmada ${openingReview.originalDeliveredOn}; cobro ${openingReview.billingStartsOn}; obra correcta ${destination.worksite.name}. ` : ''}Propietario: ${lot.row.ownerWarehouse.name}. Documento de origen: ${lot.row.document!.consecutive}. ${openingReview?'Fecha de carga':'Entrega original'}: ${inventoryBusinessDay(lot.row.effectiveAt)}.`,
             id: outItem,
             documentId: outDoc,
             assetId: lot.row.assetId,
@@ -513,6 +600,23 @@ export class WorksiteTransferPlanner {
           data: {
             id,
             transferId: transfer.id,
+            ...(openingReview
+              ? {
+                  openingOriginReview: jsonValue({
+                    ...openingReview,
+                    sourceLedgerId: lot.row.id,
+                    importedAt: lot.row.effectiveAt.toISOString(),
+                    sourceDocumentId: lot.row.refDocumentId,
+                    reviewDocumentId: lot.sourceItem!.documentId,
+                    quantity: quantity.toString(),
+                    originalSiteId: origin.id,
+                    actorId: command.createdBy,
+                    actorLabel: command.actorLabel,
+                    reason: command.reason,
+                    reviewedAt: command.createdAt.toISOString(),
+                  }) as Prisma.InputJsonValue,
+                }
+              : {}),
             sourceLedgerId: lot.row.id,
             sourceDocumentItemId: lot.sourceItem!.id,
             skuId: lot.row.asset?.skuId ?? lot.row.skuId,
@@ -553,7 +657,19 @@ export class WorksiteTransferPlanner {
           status: 'CONFIRMED',
           consecutive: `${code}-E`,
           customerWorksiteId: destination.id,
-          docDate: arrival,
+          docDate: historical
+            ? new Date(
+                Math.min(
+                  ...lines.map((line) =>
+                    line.openingOriginReview
+                      ? Date.parse(
+                          `${(line.openingOriginReview as any).originalDeliveredOn}T05:00:00Z`,
+                        )
+                      : arrival.getTime(),
+                  ),
+                ),
+              )
+            : arrival,
           createdAt: transfer.createdAt,
           createdBy: command.createdBy,
           notes: `${historical ? 'RECTIFICACIÓN HISTÓRICA' : 'LLEGADA DE TRASLADO'} ${code}. ${origin.worksite.name} a ${destination.worksite.name}. Motivo: ${command.reason}. ${historical ? 'Inicio de cobro original conservado.' : 'Origen cobra hasta ' + inventoryBusinessDay(arrival) + ' inclusive. Destino cobra desde ' + nextTransferDay(inventoryBusinessDay(arrival)) + '.'}`,
@@ -616,7 +732,7 @@ export class WorksiteTransferPlanner {
           : new Date(nextTransferDay(inventoryBusinessDay(arrival)));
         await tx.documentItem.create({
           data: {
-            conditionNote: `Propietario: ${(line.sourceMetadata as any).owner}. Remisión de origen: ${(line.sourceMetadata as any).originalDocument}. Inicio de cobro: ${starts.toISOString().slice(0, 10)}.`,
+            conditionNote: `${line.openingOriginReview ? `Lote ${(line.openingOriginReview as any).sourceLedgerId}. Origen revisado por ${(line.openingOriginReview as any).actorLabel}; entrega confirmada ${(line.openingOriginReview as any).originalDeliveredOn}; carga ${(line.openingOriginReview as any).importedAt}. ` : ''}Propietario: ${(line.sourceMetadata as any).owner}. Documento de origen: ${(line.sourceMetadata as any).originalDocument}. Inicio de cobro: ${starts.toISOString().slice(0, 10)}.`,
             id: itemId,
             documentId: inDoc,
             assetId: line.assetId,
@@ -637,7 +753,13 @@ export class WorksiteTransferPlanner {
             ownerWarehouseId: line.ownerWarehouseId,
             quantity: line.quantity.negated(),
             movementType: 'OUT',
-            effectiveAt: historical ? line.originalEffectiveAt : arrival,
+            effectiveAt: historical
+              ? line.openingOriginReview
+                ? new Date(
+                    `${(line.openingOriginReview as any).originalDeliveredOn}T05:00:00Z`,
+                  )
+                : line.originalEffectiveAt
+              : arrival,
             createdAt: transfer.createdAt,
             createdBy: command.createdBy,
             refDocumentId: inDoc,
@@ -723,6 +845,9 @@ export class WorksiteTransferPlanner {
         owner: metadata.owner,
         originalDocument: metadata.originalDocument,
         deliveredOn: metadata.deliveredOn,
+        ...(line.openingOriginReview
+          ? { openingOriginReview: line.openingOriginReview }
+          : {}),
         billingStartsOn: line.billingStartsOn.toISOString().slice(0, 10),
         minimumDays: line.minimumDays,
         priorBillableDays: line.priorBillableDays.toString(),
@@ -733,7 +858,15 @@ export class WorksiteTransferPlanner {
         siteIds: sites,
         fromDate: historical
           ? new Date(
-              Math.min(...lines.map((l) => l.originalEffectiveAt.getTime())),
+              Math.min(
+                ...lines.map((l) =>
+                  l.openingOriginReview
+                    ? Date.parse(
+                        `${(l.openingOriginReview as any).originalDeliveredOn}T05:00:00Z`,
+                      )
+                    : l.originalEffectiveAt.getTime(),
+                ),
+              ),
             )
           : arrival,
         documentId: outDoc,

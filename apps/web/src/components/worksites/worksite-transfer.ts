@@ -6,6 +6,8 @@ export type TransferSite = {
   worksite: { name: string; active: boolean };
 };
 export type TransferLot = {
+  openingReviewRequired?: boolean;
+  ownerWarehouseId?: string;
   sourceLedgerId: string;
   sourceItemId: string | null;
   assetId: string | null;
@@ -65,6 +67,12 @@ export type TransferPreview = {
     quantity: string;
     owner: string;
     originalDocument: string;
+    openingOriginReview?: {
+      importedAt: string;
+      originalDeliveredOn: string;
+      billingStartsOn: string;
+      actorLabel: string;
+    };
     deliveredOn: string;
     billingStartsOn: string;
     minimumDays: number;

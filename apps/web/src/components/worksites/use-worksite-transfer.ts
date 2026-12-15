@@ -25,6 +25,16 @@ export function useWorksiteTransfer({
 }) {
   const actor = getCurrentUserSession();
   const recoveryKey = transferRecoveryKey(siteId, actor?.sub ?? "local");
+  const [openingReviews, setOpeningReviews] = useState<
+    Record<
+      string,
+      {
+        originalDeliveredOn: string;
+        billingStartsOn: string;
+        acknowledgeImportedDate: boolean;
+      }
+    >
+  >({});
   const [mode, setMode] = useState("PHYSICAL"),
     [destination, setDestination] = useState(""),
     [selected, setSelected] = useState<Record<string, string>>({}),
@@ -86,6 +96,7 @@ export function useWorksiteTransfer({
     setError(null);
     setUncertain(false);
     setSelected({});
+    setOpeningReviews({});
     setReason("");
     setAck(false);
     setInvoiceAck(false);
@@ -142,7 +153,23 @@ export function useWorksiteTransfer({
             destinationSiteId: destination,
             reason,
             items: Object.entries(selected).map(
-              ([sourceLedgerId, quantity]) => ({ sourceLedgerId, quantity }),
+              ([sourceLedgerId, quantity]) => ({
+                sourceLedgerId,
+                quantity,
+                ...(context.lots.find(
+                  (l) => l.sourceLedgerId === sourceLedgerId,
+                )?.openingReviewRequired
+                  ? {
+                      openingReview: {
+                        ...openingReviews[sourceLedgerId],
+                        destinationSiteId: destination,
+                        ownerWarehouseId: context.lots.find(
+                          (l) => l.sourceLedgerId === sourceLedgerId,
+                        )?.ownerWarehouseId,
+                      },
+                    }
+                  : {}),
+              }),
             ),
             ...(mode === "PHYSICAL"
               ? {
@@ -228,6 +255,8 @@ export function useWorksiteTransfer({
     setMode,
     destination,
     setDestination,
+    openingReviews,
+    setOpeningReviews,
     selected,
     setSelected,
     reason,

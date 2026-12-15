@@ -46,7 +46,7 @@ const result = {
   documents: [],
   pdfs: [],
 };
-async function fixture(response) {
+async function fixture(response,opening=false) {
   let state,
     applied = 0;
   const calls = [];
@@ -66,7 +66,7 @@ async function fixture(response) {
     state = use({
       siteId: "site",
       opened: true,
-      context: {},
+      context: {lots:[{sourceLedgerId:'ledger',openingReviewRequired:opening,ownerWarehouseId:'owner'}]},
       receiving: null,
       onApplied: async () => {
         applied++;
@@ -175,3 +175,5 @@ test("quantity and Colombia datetime helpers validate serials and preserve six d
   assert.equal(helpers.transferQuantity("2", "3", true), false);
   assert.equal(helpers.transferQuantity("1.1", "1", false), false);
 });
+
+test('opening confirmation carries original civil dates, destination and owner without inventing a departure date',async()=>{const f=await fixture(undefined,true);await act(()=>{f.flow.setMode('CORRECTION');f.flow.setOpeningReviews({ledger:{originalDeliveredOn:'2026-07-01',billingStartsOn:'2026-07-02',acknowledgeImportedDate:true}});});await propose(f);const payload=f.calls.find(c=>c.path.endsWith('/preview')).json;assert.equal(payload.departedAt,undefined);assert.deepEqual(payload.items[0].openingReview,{originalDeliveredOn:'2026-07-01',billingStartsOn:'2026-07-02',acknowledgeImportedDate:true,destinationSiteId:'dest',ownerWarehouseId:'owner'});});

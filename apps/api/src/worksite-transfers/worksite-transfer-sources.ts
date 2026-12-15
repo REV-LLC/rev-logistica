@@ -25,6 +25,22 @@ export const transferSourceInclude = {
 export type TransferSourceRow = Prisma.StockLedgerGetPayload<{
   include: typeof transferSourceInclude;
 }>;
+export const isReviewableOpening = (row: TransferSourceRow) =>
+  row.document?.type === 'CUTOVER' &&
+  !row.worksiteTransferId &&
+  ['OUT', 'ON_SITE'].includes(row.movementType) &&
+  !row.document.items.some(
+    (item) =>
+      (row.assetId
+        ? item.assetId === row.assetId
+        : item.skuId === row.skuId &&
+          (!item.condition || item.condition === row.ownerWarehouseId)) &&
+      (item.accessoryId ||
+        item.parentCompositionNodeId ||
+        item.parentSourceDocumentItemId ||
+        item.parentLegacyOriginId ||
+        item.componentParentAssetId),
+  );
 export type TransferLot = {
   row: TransferSourceRow;
   sourceItem:
@@ -93,7 +109,10 @@ export function replayTransferSources(
                 item.skuId === row.skuId &&
                 (!item.condition || item.condition === row.ownerWarehouseId),
         ) ?? [];
-      const sourceItem = candidates.length === 1 ? candidates[0] : null;
+      const sourceItem =
+        !isReviewableOpening(row) && candidates.length === 1
+          ? candidates[0]
+          : null;
       lots.push({
         row,
         sourceItem,
@@ -101,17 +120,19 @@ export function replayTransferSources(
         label: row.asset
           ? correctionAssetLabel(row.asset)
           : (row.sku?.name ?? 'Material'),
-        issue: !row.document
-          ? 'La entrega no tiene una remisión documental para comprobar sus condiciones.'
-          : candidates.length !== 1
-            ? 'El saldo no tiene un renglón documental único; requiere conciliación.'
-            : sourceItem?.accessoryId ||
-                sourceItem?.componentParentAssetId ||
-                sourceItem?.parentCompositionNodeId ||
-                sourceItem?.parentSourceDocumentItemId ||
-                sourceItem?.parentLegacyOriginId
-              ? 'El equipo pertenece a un conjunto o composición vinculada.'
-              : null,
+        issue: isReviewableOpening(row)
+          ? 'Saldo inicial importado: requiere confirmar obra y fechas originales.'
+          : !row.document
+            ? 'La entrega no tiene una remisión documental para comprobar sus condiciones.'
+            : candidates.length !== 1
+              ? 'El saldo no tiene un renglón documental único; requiere conciliación.'
+              : sourceItem?.accessoryId ||
+                  sourceItem?.componentParentAssetId ||
+                  sourceItem?.parentCompositionNodeId ||
+                  sourceItem?.parentSourceDocumentItemId ||
+                  sourceItem?.parentLegacyOriginId
+                ? 'El equipo pertenece a un conjunto o composición vinculada.'
+                : null,
       });
       continue;
     }
@@ -245,6 +266,7 @@ export function transferLotView(lot: TransferLot) {
     deliveredOn: inventoryBusinessDay(lot.row.effectiveAt),
     documentId: lot.row.refDocumentId,
     documentNumber: lot.row.document?.consecutive ?? 'Entrega histórica',
+    openingReviewRequired: isReviewableOpening(lot.row),
     issue: lot.issue,
   };
 }

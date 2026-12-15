@@ -59,7 +59,13 @@ export default function WorksiteTransferDialog({
         Object.entries(flow.selected).every(([id, q]) => {
           const lot = context.lots.find((l) => l.sourceLedgerId === id);
           return (
-            !!lot && transferQuantity(q, lot.quantity, Boolean(lot.assetId))
+            !!lot &&
+            transferQuantity(q, lot.quantity, Boolean(lot.assetId)) &&
+            (!lot.openingReviewRequired ||
+              (flow.mode === "CORRECTION" &&
+                Boolean(flow.openingReviews[id]?.originalDeliveredOn) &&
+                Boolean(flow.openingReviews[id]?.billingStartsOn) &&
+                flow.openingReviews[id]?.acknowledgeImportedDate === true))
           );
         }) &&
         (flow.mode === "CORRECTION" ||
@@ -165,14 +171,25 @@ export default function WorksiteTransferDialog({
                 <Text size="xs" c="dimmed">
                   Se muestran lotes pendientes de la obra con su remisión y
                   propietario. En una corrección, selecciona renglones de una
-                  misma remisión.
+                  mismo documento de origen.
                 </Text>
                 <Stack gap="xs" className={styles.lots}>
                   {context.lots.map((lot) => (
                     <Paper key={lot.sourceLedgerId} p="sm" withBorder>
                       <Stack gap={5}>
                         <Checkbox
-                          disabled={readonly || Boolean(lot.issue)}
+                          disabled={
+                            readonly ||
+                            Boolean(
+                              lot.openingReviewRequired &&
+                              flow.mode !== "CORRECTION",
+                            ) ||
+                            (Boolean(lot.issue) &&
+                              !(
+                                lot.openingReviewRequired &&
+                                flow.mode === "CORRECTION"
+                              ))
+                          }
                           label={`${lot.label} · ${lot.documentNumber}`}
                           checked={lot.sourceLedgerId in flow.selected}
                           onChange={(e) => {
@@ -190,13 +207,91 @@ export default function WorksiteTransferDialog({
                           }}
                         />
                         <Text size="xs">
-                          {lot.owner} · Entrega {lot.deliveredOn} · Disponible{" "}
-                          {lot.quantity}
+                          {lot.owner} ·{" "}
+                          {lot.openingReviewRequired
+                            ? "Fecha de carga (no acredita entrega)"
+                            : "Entrega"}{" "}
+                          {lot.deliveredOn} · Disponible {lot.quantity}
                         </Text>
+                        {lot.openingReviewRequired?<Text size="xs">Lote del saldo inicial: {lot.sourceLedgerId}</Text>:null}
                         {lot.issue ? (
                           <Text size="xs" c="orange">
                             {lot.issue}
                           </Text>
+                        ) : null}
+                        {lot.openingReviewRequired &&
+                        lot.sourceLedgerId in flow.selected ? (
+                          <Stack gap="xs">
+                            <Alert color="orange">
+                              Saldo inicial importado. La fecha de carga no
+                              prueba cuándo se entregó ni desde cuándo se cobra.
+                              Confirma los datos originales con el soporte
+                              disponible.
+                            </Alert>
+                            {(
+                              [
+                                [
+                                  "originalDeliveredOn",
+                                  "Fecha original de entrega confirmada",
+                                ],
+                                [
+                                  "billingStartsOn",
+                                  "Inicio de cobro original confirmado",
+                                ],
+                              ] as const
+                            ).map(([field, label]) => (
+                              <TextInput
+                                key={field}
+                                type="date"
+                                label={label}
+                                required
+                                disabled={readonly}
+                                value={
+                                  flow.openingReviews[lot.sourceLedgerId]?.[
+                                    field
+                                  ] ?? ""
+                                }
+                                max={field==="originalDeliveredOn"?lot.deliveredOn:undefined}
+                                onChange={(e) => {
+                                  const value = e.currentTarget.value;
+                                  if (flow.invalidate())
+                                    flow.setOpeningReviews((old) => ({
+                                      ...old,
+                                      [lot.sourceLedgerId]: {
+                                        ...(old[lot.sourceLedgerId] ?? {
+                                          originalDeliveredOn: "",
+                                          billingStartsOn: "",
+                                        }),
+                                        [field]: value,
+                                        acknowledgeImportedDate: false,
+                                      },
+                                    }));
+                                }}
+                              />
+                            ))}
+                            <Checkbox
+                              label="Confirmo la obra de destino, el propietario, la cantidad y estas fechas originales; la fecha de carga no es una entrega comprobada"
+                              disabled={readonly}
+                              checked={
+                                flow.openingReviews[lot.sourceLedgerId]
+                                  ?.acknowledgeImportedDate ?? false
+                              }
+                              onChange={(e) => {
+                                const checked = e.currentTarget.checked;
+                                if (flow.invalidate())
+                                  flow.setOpeningReviews((old) => ({
+                                    ...old,
+                                    [lot.sourceLedgerId]: {
+                                      ...(old[lot.sourceLedgerId] ?? {
+                                        originalDeliveredOn: "",
+                                        billingStartsOn: "",
+                                      }),
+                                      acknowledgeImportedDate: checked,
+                                    },
+                                  }));
+                              }}
+                            />
+                          </Stack>
                         ) : null}
                         {!lot.assetId && lot.sourceLedgerId in flow.selected ? (
                           <TextInput
@@ -322,7 +417,18 @@ export default function WorksiteTransferDialog({
                       {item.quantity} × {item.label}
                     </Text>
                     <Text size="sm">
-                      Propietario: {item.owner}. Remisión original:{" "}
+                      {item.openingOriginReview ? (
+                        <span>
+                          Saldo inicial (lote {item.sourceLedgerId}): carga{" "}
+                          {item.openingOriginReview.importedAt.slice(0, 10)};
+                          entrega confirmada{" "}
+                          {item.openingOriginReview.originalDeliveredOn}; cobro
+                          confirmado {item.openingOriginReview.billingStartsOn}.
+                          Obra anterior: {preview.origin.name}; obra confirmada:{" "}
+                          {preview.destination.name}.
+                        </span>
+                      ) : null}
+                      Propietario: {item.owner}. Documento de origen:{" "}
                       {item.originalDocument}.
                     </Text>
                     <Text size="sm">

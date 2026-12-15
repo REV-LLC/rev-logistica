@@ -136,6 +136,13 @@ qa('worksite transfers PostgreSQL domain integration', () => {
       const docs = transfers.flatMap((t) =>
         [t.outboundDocumentId, t.inboundDocumentId].filter(Boolean),
       ) as string[];
+      const reviewed = await db.worksiteTransferLine.findMany({
+        where: { transferId: { in: ids } },
+        select: { openingOriginReview: true },
+      });
+      for (const line of reviewed)
+        if (line.openingOriginReview)
+          docs.push((line.openingOriginReview as any).reviewDocumentId);
       await db.worksiteTransferCommand.deleteMany({
         where: { transferId: { in: ids } },
       });
@@ -153,6 +160,9 @@ qa('worksite transfers PostgreSQL domain integration', () => {
       await db.documentItem.deleteMany({ where: { documentId: { in: docs } } });
       await db.document.deleteMany({ where: { id: { in: docs } } });
       await db.worksiteTransfer.deleteMany({ where: { id: { in: ids } } });
+      await db.annexConsultationCode.deleteMany({
+        where: { customerWorksiteId: { in: f.sites.map((s) => s.id) } },
+      });
       await f.cleanup();
     }
   });
@@ -372,6 +382,18 @@ qa('worksite transfers PostgreSQL domain integration', () => {
       return: { quantity: '0', unitPrice: '0' },
     };
     const code = `QA-${randomUUID()}`;
+    await db.annexConsultationCode.create({
+      data: {
+        year: 2026,
+        code,
+        baseCode: code,
+        ordinal: 1,
+        customerWorksiteId: f.sites[0].id,
+        periodFrom: new Date('2026-09-01'),
+        periodTo: new Date('2026-09-15'),
+        through: new Date('2026-09-15'),
+      },
+    });
     const draft = await db.annexDraft.create({
       data: {
         annexYear: 2026,
@@ -712,4 +734,297 @@ qa('worksite transfers PostgreSQL domain integration', () => {
       }),
     ).toBe(0);
   });
+  const openingRequest = () => ({
+    ...req('CORRECTION'),
+    items: [
+      {
+        sourceLedgerId: f.ledger.id,
+        quantity: '8',
+        openingReview: {
+          destinationSiteId: f.sites[1].id,
+          ownerWarehouseId: f.warehouse.id,
+          originalDeliveredOn: '2026-09-01',
+          billingStartsOn: '2026-09-02',
+          acknowledgeImportedDate: true,
+        },
+      },
+    ],
+  });
+  async function openingFixture() {
+    await db.documentItem.deleteMany({ where: { documentId: f.document.id } });
+    await db.document.update({
+      where: { id: f.document.id },
+      data: { type: 'CUTOVER', customerWorksiteId:null, consecutive: `CUTOVER-QA-${f.tag}` },
+    });
+    await db.stockLedger.update({
+      where: { id: f.ledger.id },
+      data: { refDocumentType: 'CUTOVER' },
+    });
+  }
+  it('reviews an opening without an item, preserves its shared import and bills before the cut', async () => {
+    await openingFixture();
+    const before = await db.document.findUniqueOrThrow({
+      where: { id: f.document.id },
+      include: { items: true },
+    });
+    const context = await service.context(f.sites[0].id, f.actor.id);
+    expect(context.lots[0].openingReviewRequired).toBe(true);
+    const p = await service.preview(openingRequest(), f.actor.id);
+    await confirm(p);
+    expect(await confirm(p)).toEqual(await confirm(p));
+    expect(
+      await db.document.findUniqueOrThrow({
+        where: { id: f.document.id },
+        include: { items: true },
+      }),
+    ).toEqual(before);
+    const destination = await source.prepare(
+      f.sites[1].id,
+      '2026-09-01',
+      '2026-09-15',
+      '2026-09-15',
+    );
+    expect(destination.input.rentals[0].quantity).toBe('8');
+    expect(destination.input.rentals[0].deliveredOn).toBe('2026-09-01');
+    expect(destination.input.rentals[0].billingStartsOn).toBe('2026-09-02');
+    const lines = await db.worksiteTransferLine.findMany({
+      where: { transferId: p.transferId },
+    });
+    expect(lines[0].openingOriginReview).toMatchObject({
+      actorId: f.actor.id,
+      originalDeliveredOn: '2026-09-01',
+      originalSiteId: f.sites[0].id,
+      destinationSiteId: f.sites[1].id,
+      quantity: '8',
+    });
+    const origin = await service.context(f.sites[0].id, f.actor.id);
+    expect(
+      origin.lots.find((l) => l.sourceLedgerId === f.ledger.id)?.quantity,
+    ).toBe('20');
+  });
+  it('requires explicit opening evidence and keeps normal ambiguous remissions blocked', async () => {
+    await openingFixture();
+    await expect(
+      service.preview(req('CORRECTION'), f.actor.id),
+    ).rejects.toThrow('requiere confirmar');
+    const wrong = openingRequest();
+    wrong.items[0].openingReview.originalDeliveredOn = '2026-02-30';
+    await expect(service.preview(wrong, f.actor.id)).rejects.toThrow(
+      'Fecha inválida',
+    );
+    await db.document.update({
+      where: { id: f.document.id },
+      data: { type: 'REMISSION' },
+    });
+    await expect(service.preview(openingRequest(), f.actor.id)).rejects.toThrow(
+      'remisión normal',
+    );
+  });
+  it('reviews the full opening quantity and rolls back a failed publication', async () => {
+    await openingFixture();
+    const request = openingRequest();
+    request.items[0].quantity = '28';
+    const p = await service.preview(request, f.actor.id);
+    (pdf.stageTransfer as jest.Mock).mockRejectedValueOnce(
+      new Error('unavailable'),
+    );
+    await expect(confirm(p)).rejects.toThrow('PDF');
+    expect(
+      await db.worksiteTransferLine.count({
+        where: { transferId: p.transferId },
+      }),
+    ).toBe(0);
+    await confirm(p);
+    expect(
+      (await service.context(f.sites[0].id, f.actor.id)).lots,
+    ).toHaveLength(0);
+  });
+  it('revises saved and invoiced cuts for a reviewed opening without overwriting their history', async () => {
+    await openingFixture();
+    const saved = [];
+    for (const site of f.sites) {
+      const from = site.id === f.sites[1].id ? '2026-08-16' : '2026-09-01',
+        to = site.id === f.sites[1].id ? '2026-08-31' : '2026-09-15';
+      const prepared = await source.prepare(site.id, from, to, to);
+      const code = `QA-${randomUUID()}`;
+      await db.annexConsultationCode.create({
+        data: {
+          year: 2026,
+          code,
+          baseCode: code,
+          ordinal: 1,
+          customerWorksiteId: site.id,
+          periodFrom: new Date(from),
+          periodTo: new Date(to),
+          through: new Date(to),
+        },
+      });
+      saved.push(
+        await db.annexDraft.create({
+          data: {
+            annexYear: 2026,
+            annexCode: code,
+            customerWorksiteId: site.id,
+            periodFrom: new Date(from),
+            periodTo: new Date(to),
+            revisions: {
+              create: {
+                revision: 1,
+                through: new Date(to),
+                input: prepared.input as any,
+                result: prepared.result as any,
+                sourceIssues: [],
+                invoiceNumber: 'QA-OPENING-INVOICE',
+                reason: 'Corte QA antes de conciliar',
+                createdBy: f.actor.id,
+              },
+            },
+          },
+        }),
+      );
+    }
+    const request = openingRequest();
+    request.items[0].openingReview.originalDeliveredOn = '2026-08-20';
+    request.items[0].openingReview.billingStartsOn = '2026-08-21';
+    const p = await service.preview(request, f.actor.id);
+    expect(p.preview.annexes).toHaveLength(2);
+    await expect(
+      service.confirm(
+        p.id,
+        { fingerprint: p.fingerprint, acknowledgeInvoicedAnnexes: false },
+        f.actor.id,
+      ),
+    ).rejects.toThrow('facturados');
+    await confirm(p);
+    for (const draft of saved) {
+      const revisions = await db.annexDraftRevision.findMany({
+        where: { draftId: draft.id },
+        orderBy: { revision: 'asc' },
+      });
+      expect(revisions).toHaveLength(2);
+      expect(revisions[1].invoiceNumber).toBe('QA-OPENING-INVOICE');
+    }
+  });
+  it('does not borrow a row from another owner/worksite in the shared cutover document', async () => {
+    await openingFixture();
+    const other = await db.warehouse.create({
+      data: {
+        name: 'QA Otro propietario',
+        type: 'OWN',
+        ownerCompanyId: f.owner.id,
+      },
+    });
+    try {
+      await db.documentItem.createMany({
+        data: [
+          {
+            documentId: f.document.id,
+            skuId: f.skus[0].id,
+            condition: other.id,
+            quantity: 4,
+          },
+          {
+            documentId: f.document.id,
+            skuId: f.skus[0].id,
+            condition: f.warehouse.id,
+            quantity: 900,
+          },
+        ],
+      });
+      await db.stockLedger.create({
+        data: {
+          skuId: f.skus[0].id,
+          ownerWarehouseId: other.id,
+          customerWorksiteId: f.sites[1].id,
+          quantity: 4,
+          movementType: 'ON_SITE',
+          refDocumentId: f.document.id,
+          refDocumentType: 'CUTOVER',
+          effectiveAt: f.originalAt,
+          createdBy: f.actor.id,
+        },
+      });
+      const snapshot = await db.documentItem.findMany({
+        where: { documentId: f.document.id },
+        orderBy: { id: 'asc' },
+      });
+      const p = await service.preview(openingRequest(), f.actor.id);
+      await confirm(p);
+      expect(
+        await db.documentItem.findMany({
+          where: { documentId: f.document.id },
+          orderBy: { id: 'asc' },
+        }),
+      ).toEqual(snapshot);
+      expect(
+        (await service.context(f.sites[1].id, f.actor.id)).lots.filter(
+          (l) => l.ownerWarehouseId === other.id,
+        )[0].quantity,
+      ).toBe('4');
+    } finally {
+      await db.stockLedger.deleteMany({
+        where: { ownerWarehouseId: other.id },
+      });
+      await db.documentItem.deleteMany({ where: { condition: other.id } });
+      await db.warehouse.delete({ where: { id: other.id } });
+    }
+  });
+  it('preserves a compatible later return when correcting only outstanding opening units', async () => {
+    await openingFixture();
+    const returned = await db.document.create({
+      data: {
+        type: 'RETURN',
+        status: 'CONFIRMED',
+        createdBy: f.actor.id,
+        customerWorksiteId: f.sites[0].id,
+        docDate: new Date('2026-09-10T13:00:00Z'),
+        ledger: {
+          create: {
+            skuId: f.skus[0].id,
+            ownerWarehouseId: f.warehouse.id,
+            warehouseId: f.warehouse.id,
+            customerWorksiteId: f.sites[0].id,
+            quantity: 3,
+            movementType: 'IN',
+            refDocumentType: 'RETURN',
+            effectiveAt: new Date('2026-09-10T13:00:00Z'),
+            createdBy: f.actor.id,
+          },
+        },
+      },
+    });
+    f.extraDocuments.push(returned.id);
+    const p = await service.preview(openingRequest(), f.actor.id);
+    await confirm(p);
+    expect(
+      (await service.context(f.sites[0].id, f.actor.id)).lots.find(
+        (l) => l.sourceLedgerId === f.ledger.id,
+      )?.quantity,
+    ).toBe('17');
+    expect(
+      (
+        await db.stockLedger.findMany({ where: { refDocumentId: returned.id } })
+      )[0].quantity.toString(),
+    ).toBe('3');
+  });
+  it('cannot confirm two concurrent reconciliations for the same full opening balance', async () => {
+    await openingFixture();
+    const a = openingRequest(),
+      b = openingRequest();
+    a.items[0].quantity = '28';
+    b.items[0].quantity = '28';
+    const p = await service.preview(a, f.actor.id),
+      q = await service.preview(b, f.actor.id);
+    const outcomes = await Promise.allSettled([confirm(p), confirm(q)]);
+    expect(outcomes.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(
+      await db.worksiteTransferLine.count({
+        where: { sourceLedgerId: f.ledger.id },
+      }),
+    ).toBe(1);
+  });
+  it('bills a reviewed delivery before both its import cut and the commercial v2 boundary',async()=>{
+    await openingFixture();await db.document.update({where:{id:f.document.id},data:{docDate:new Date('2026-11-08T13:37:00Z')}});await db.stockLedger.update({where:{id:f.ledger.id},data:{effectiveAt:new Date('2026-11-08T13:37:00Z')}});const p=await service.preview(openingRequest(),f.actor.id);await confirm(p);const dest=await source.prepare(f.sites[1].id,'2026-09-01','2026-09-15','2026-09-15');expect(dest.input.rentals[0].deliveredOn).toBe('2026-09-01');expect(dest.input.rentals[0].billingStartsOn).toBe('2026-09-02');expect(dest.result.lines.some(line=>line.kind==='DAY'&&line.date==='2026-09-02')).toBe(true);
+  });
+  it('preserves an original billing agreement starting after the import cut',async()=>{await openingFixture();const request=openingRequest();request.items[0].openingReview.billingStartsOn='2026-09-10';const p=await service.preview(request,f.actor.id);await confirm(p);const dest=await source.prepare(f.sites[1].id,'2026-09-01','2026-09-15','2026-09-15');expect(dest.input.rentals[0].billingStartsOn).toBe('2026-09-10');expect(dest.result.lines.filter(line=>line.kind==='DAY').map(line=>line.date)).toEqual(['2026-09-10','2026-09-11','2026-09-12','2026-09-13','2026-09-14','2026-09-15']);});
 });

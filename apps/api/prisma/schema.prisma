@@ -2530,6 +2530,7 @@ model WorksiteTransfer {
 }
 
 model WorksiteTransferLine {
+  openingOriginReview Json?
   id String @id
   transferId String
   sourceLedgerId String

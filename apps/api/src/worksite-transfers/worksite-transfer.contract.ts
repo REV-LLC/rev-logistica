@@ -11,6 +11,15 @@ const quantity = z
   .string()
   .regex(/^\d{1,10}(?:\.\d{1,6})?$/)
   .refine((value) => Number(value) > 0);
+const openingReview = z
+  .object({
+    destinationSiteId: z.string().uuid(),
+    originalDeliveredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    billingStartsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    ownerWarehouseId: z.string().uuid(),
+    acknowledgeImportedDate: z.literal(true),
+  })
+  .strict();
 const instant = z.string().datetime({ offset: true });
 export const dispatchTransferSchema = z
   .object({
@@ -22,7 +31,15 @@ export const dispatchTransferSchema = z
     departedAt: instant.optional(),
     arrivedAt: instant.optional(),
     items: z
-      .array(z.object({ sourceLedgerId: z.string().uuid(), quantity }).strict())
+      .array(
+        z
+          .object({
+            sourceLedgerId: z.string().uuid(),
+            quantity,
+            openingReview: openingReview.optional(),
+          })
+          .strict(),
+      )
       .min(1)
       .max(20),
   })

@@ -1,7 +1,5 @@
-# Traslados entre obras del mismo cliente
+# Conciliar saldos iniciales entre obras
 
-Desde el detalle de una obra, administración y oficina pueden usar «Trasladar entre obras» para elegir equipos o cantidades y otra obra del mismo cliente.
+En «Obras → Trasladar entre obras → Error de oficina» también se pueden conciliar saldos iniciales importados elegibles. La fecha de carga se distingue de la entrega: oficina confirma la obra correcta, propietario, cantidad, fecha original de entrega e inicio de cobro, con motivo obligatorio.
 
-Si hubo un error de oficina, la rectificación conserva el inicio de cobro original. Si el cliente pidió un traslado físico, origen cobra hasta el día de llegada incluido, también durante el tránsito; destino empieza al día siguiente. La llegada puede registrarse después de la salida desde el historial de la obra.
-
-Antes de confirmar se muestran equipos, propietarios, fechas de cobro y anexos afectados. Se generan PDFs y nuevas revisiones de anexos, conservando las anteriores y sus referencias de factura. Las dependencias que requieren revisión se explican en pantalla. No se envían correos ni WhatsApp automáticamente.
+La vista previa muestra las fechas confirmadas y los anexos afectados. Se conservan el corte importado, la evidencia, los propietarios y las revisiones anteriores; se generan documentos de rectificación y auditoría del usuario que confirmó el origen. Los casos ambiguos de remisiones normales y las dependencias incompatibles siguen bloqueados.
