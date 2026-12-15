@@ -347,8 +347,8 @@ export class DocumentPdfSnapshotService {
         id: true,
         createdBy: true,
         performedByEmployeeName: true,
-        worksiteTransferDeparture:{select:{number:true,mode:true,reason:true,actorLabel:true,arrivedAt:true,originSite:{select:{worksite:{select:{name:true}}}},destinationSite:{select:{worksite:{select:{name:true}}}}}},
-        worksiteTransferArrival:{select:{number:true,mode:true,reason:true,actorLabel:true,arrivedAt:true,originSite:{select:{worksite:{select:{name:true}}}},destinationSite:{select:{worksite:{select:{name:true}}}}}},
+        worksiteTransferDeparture:{select:{lines:{select:{openingOriginReview:true}},number:true,mode:true,reason:true,actorLabel:true,arrivedAt:true,originSite:{select:{worksite:{select:{name:true}}}},destinationSite:{select:{worksite:{select:{name:true}}}}}},
+        worksiteTransferArrival:{select:{lines:{select:{openingOriginReview:true}},number:true,mode:true,reason:true,actorLabel:true,arrivedAt:true,originSite:{select:{worksite:{select:{name:true}}}},destinationSite:{select:{worksite:{select:{name:true}}}}}},
         correctionVersion: true,
         corrections: {
           where: { status: 'APPLIED' },
@@ -463,6 +463,7 @@ export class DocumentPdfSnapshotService {
       ...(transfer
         ? {
             transfer: {
+              reviewedOpening:transfer.lines.some(line=>line.openingOriginReview!==null),
               code: `TR-${String(transfer.number).padStart(6, '0')}`,
               mode: transfer.mode,
               phase: document.worksiteTransferDeparture

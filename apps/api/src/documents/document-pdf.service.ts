@@ -26,6 +26,7 @@ export function buildHistoricalCorrectionText(correction: DocumentCorrectionTrac
 
 export type SharedDocument = {
   transfer?: {
+    reviewedOpening?:boolean;
     code: string;
     mode: string;
     phase: string;
@@ -227,7 +228,7 @@ export class DocumentPdfService {
         .font('Helvetica')
         .fontSize(9)
         .text(
-          `${transfer.code} · Origen: ${transfer.origin}\nDestino: ${transfer.destination}\nRegistrado por: ${transfer.actor}\nMotivo: ${transfer.reason}\n${transfer.mode === 'CORRECTION' ? 'Conserva el inicio de cobro original. Las evidencias y firma originales permanecen en la remisión de origen. Este documento no acredita una nueva firma.' : transfer.arrivedOn ? 'Origen cobra hasta ' + transfer.arrivedOn + ' inclusive. Destino cobra desde el día siguiente.' : 'Llegada pendiente de registrar. El equipo sigue cobrando en origen durante el tránsito.'}`,
+          `${transfer.code} · Origen: ${transfer.origin}\nDestino: ${transfer.destination}\nRegistrado por: ${transfer.actor}\nMotivo: ${transfer.reason}\n${transfer.reviewedOpening ? 'Saldo inicial importado conciliado por un usuario autorizado. Las fechas originales confirmadas constan en el detalle. No acredita remisión física ni firma de recepción.' : transfer.mode === 'CORRECTION' ? 'Conserva el inicio de cobro original. Las evidencias y firma originales permanecen en la remisión de origen. Este documento no acredita una nueva firma.' : transfer.arrivedOn ? 'Origen cobra hasta ' + transfer.arrivedOn + ' inclusive. Destino cobra desde el día siguiente.' : 'Llegada pendiente de registrar. El equipo sigue cobrando en origen durante el tránsito.'}`,
           { width: 523 },
         );
       pdf.moveDown(0.8);
