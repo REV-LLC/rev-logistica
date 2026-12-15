@@ -1,3 +1,4 @@
+import { sameAnnexRentalIdentity } from './annex-correction-scope';
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -77,7 +78,10 @@ export function applyCustomerPricing(rentals: Rental[], value: unknown, priorCut
   const parsed = value == null ? null : customerPricingSchema.safeParse(value);
   if (parsed && !parsed.success) throw new BadRequestException('La configuración de tarifas del cliente es inválida');
   const rates = new Map(parsed?.data.rates.map(rate => [`${rate.skuId}:${rate.quantityBasis}`, rate.unitPrice]));
-  const worksite = latestWorksiteRates(priorCuts);
+  const worksite = latestWorksiteRates(priorCuts.map(cut => ({ ...cut,
+    rentals: cut.rentals?.filter(old => !rentals.some(current =>
+      (current.id === old.id || current.source.reference === old.source.reference) && !sameAnnexRentalIdentity(current, old))),
+  })));
   const savedLots = new Map(savedRentals.map(rental => [rental.id, rental]));
   for (const rental of rentals) {
     const key = rentalRateKey(rental);
@@ -85,7 +89,7 @@ export function applyCustomerPricing(rentals: Rental[], value: unknown, priorCut
     let worksitePrice = rate?.unitPrice;
     if (rate?.tablePrice) {
       const saved = savedLots.get(rental.id);
-      if (saved && rentalRateKey(saved) === key) {
+      if (saved && sameAnnexRentalIdentity(saved, rental) && rentalRateKey(saved) === key) {
         // Automatic inheritance initializes new lines. Don't retrofit a price
         // into a line already saved before this feature or before a later edit.
         if (saved.pricing.adjustmentSource === 'WORKSITE') {

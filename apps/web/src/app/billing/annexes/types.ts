@@ -150,6 +150,7 @@ export type AdditionalCharge = TransportCharge & {
   inventoryLoss?: { lossId?: string; ownerWarehouseId: string; date: string; reason: string; responsible: string };
 };
 export type AnnexInput = {
+  sourceCorrectionVersion?: number;
   worksiteRates?: { skuId: string; quantityBasis: "UNIT" | "AREA_M2"; unitPrice: string | null; tablePrice?: Pricing; thisCutOnly?: true }[];
   additionalCharges?: AdditionalCharge[];
   observations?: string;
@@ -203,6 +204,7 @@ export type Result = {
 };
 export type SourceIssue = { code: string; reference: string; message: string };
 export type Draft = {
+  sourceCorrectionVersion?: number;
   annexCode?: string;
   customerWorksiteId: string;
   id: string;

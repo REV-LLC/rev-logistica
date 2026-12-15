@@ -1,3 +1,4 @@
+import { deleteInventoryCacheKeys } from '../inventory/inventory-cache';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import {
   BadRequestException,
@@ -503,10 +504,6 @@ export class ProviderPickupsService {
 
   private async invalidateWarehouse(warehouseId: string) {
     const baseKey = `inventory:warehouse:${warehouseId}`;
-    await Promise.all([
-      this.cacheManager.del(baseKey),
-      this.cacheManager.del(`${baseKey}:default`),
-      this.cacheManager.del(`${baseKey}:include-zero`),
-    ]);
+    await deleteInventoryCacheKeys(this.prisma, this.cacheManager, [baseKey, `${baseKey}:default`, `${baseKey}:include-zero`]);
   }
 }

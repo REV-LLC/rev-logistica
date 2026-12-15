@@ -1,3 +1,4 @@
+import { sameAnnexRentalIdentity } from './annex-correction-scope';
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { isDailyRental } from './annex-daily-scope';
@@ -30,8 +31,14 @@ export function applySavedAnnexRules(fresh: AnnexInput, saved: AnnexInput) {
   }
   let input = structuredClone(fresh);
   const issues: SourceIssue[] = [];
-  const oldLots = new Map(saved.rentals.map((r) => [r.id, r]));
+  // A stable source ID can survive a historical equipment correction. Its old
+  // mode, manual tariff and day rules belong to the previous physical identity.
+  const oldLots = new Map(saved.rentals.filter(old => input.rentals.some(current => current.id === old.id && sameAnnexRentalIdentity(current, old))).map(old => [old.id, old]));
+  const savedPolicy = structuredClone(saved.policy);
   for (const old of saved.rentals) {
+    if (input.rentals.some(current => current.id === old.id && !sameAnnexRentalIdentity(current, old)) && savedPolicy.minimumDaysByRental) delete savedPolicy.minimumDaysByRental[old.id];
+  }
+  for (const old of oldLots.values()) {
     const modeId = old.commercial?.selectedModeId;
     const current = input.rentals.find((r) => r.id === old.id);
     if (modeId && current && current.commercial?.selectedModeId !== modeId) {
@@ -44,18 +51,18 @@ export function applySavedAnnexRules(fresh: AnnexInput, saved: AnnexInput) {
   if (saved.worksiteRates?.length) input.worksiteRates = structuredClone(saved.worksiteRates);
   input.policy = {
     ...input.policy,
-    ...saved.policy,
+    ...savedPolicy,
     minimumDaysByRental: {
       ...input.policy.minimumDaysByRental,
-      ...saved.policy.minimumDaysByRental,
+      ...savedPolicy.minimumDaysByRental,
     },
     minimumDaysBySku: {
       ...input.policy.minimumDaysBySku,
-      ...saved.policy.minimumDaysBySku,
+      ...savedPolicy.minimumDaysBySku,
     },
     minimumHoursByAsset: {
       ...input.policy.minimumHoursByAsset,
-      ...saved.policy.minimumHoursByAsset,
+      ...savedPolicy.minimumHoursByAsset,
     },
   };
   for (const rental of input.rentals) {

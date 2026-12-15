@@ -1,3 +1,4 @@
+import { sameAnnexRentalIdentity } from './annex-correction-scope';
 import { restoreStandaloneDailyCatalog } from './annex-catalog-daily';
 import { legacyCommercialBridge } from '../commercial-profiles/commercial-legacy-bridge';
 import { usesCommercialV2 } from '../commercial-profiles/commercial-cutoff';
@@ -216,8 +217,9 @@ export async function applyCommercialComposition(
         .flatMap((h) => [...h.rentals, ...h.machineDays])
         .find(
           (r) =>
-            ('id' in r && r.id === lot.id) ||
-            ('rentalId' in r && r.rentalId === lot.id),
+            ('id' in r && r.id === lot.id && sameAnnexRentalIdentity(r, lot)) ||
+            ('rentalId' in r && r.rentalId === lot.id && r.assetId === lot.assetId
+              && (!r.rentalContext || sameAnnexRentalIdentity(r.rentalContext, lot))),
         );
       if (saved?.commercial) snapshot = saved.commercial as CommercialSnapshot;
       else if (!item.commercialSnapshot)

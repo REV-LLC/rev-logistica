@@ -18,6 +18,7 @@ type Props = {
   requestColumns: DataTableColumn<RequestDocument>[];
   setDocumentsRequest: Dispatch<SetStateAction<RequestDocument | null>>;
   canDecide: boolean;
+  onCorrect?: (document: RequestDocument) => void;
   editRequest: (documentId: string, autosaved?: boolean) => Promise<void>;
   decidingId: string | null;
   decideRequest: (
@@ -37,6 +38,7 @@ export default function RequestsListSection({
   requestColumns,
   setDocumentsRequest,
   canDecide,
+  onCorrect,
   editRequest,
   decidingId,
   decideRequest,
@@ -87,6 +89,10 @@ export default function RequestsListSection({
           description: 'Las nuevas solicitudes pendientes aparecerán aquí.',
         }}
         actions={(row) => [
+          ...(canDecide && onCorrect && row.type === 'REMISSION' && row.status === 'CONFIRMED' ? [{
+            key: 'correct', label: `Corregir remisión ${row.consecutive ?? ''}`, kind: 'edit' as const,
+            onClick: () => onCorrect(row),
+          }] : []),
           ...(row.status === 'IN_PROGRESS' ? [{
             key: 'resume', label: `Continuar ${row.consecutive ?? 'formulario'}`, kind: 'edit' as const,
             onClick: () => editRequest(row.id, true),

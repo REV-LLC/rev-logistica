@@ -1,3 +1,4 @@
+import { sameAnnexRentalIdentity } from './annex-correction-scope';
 import { Prisma } from '@prisma/client';
 import { documentDeliveryLabel } from '../documents/document-delivery-fuel';
 import type { AnnexInput } from './annex-input';
@@ -256,7 +257,7 @@ export function prepareCommercialV2(
             'Confirma cómo distribuir los mínimos entre las modalidades utilizadas en este alquiler',
         };
       const id = `${lot.id}@${segment.from}`;
-      const old = history.flatMap((h) => h.rentals).find((r) => r.id === id);
+      const old = history.flatMap((h) => h.rentals).find((r) => r.id === id && sameAnnexRentalIdentity(r, lot));
       const rental: Lot = {
         ...lot,
         id,
@@ -328,7 +329,7 @@ export function prepareCommercialV2(
           if (!at(date).has(itemId)) continue;
           const oldDay = history
             .flatMap((h) => h.machineDays)
-            .find((d) => d.rentalId === id && d.date === date);
+            .find((d) => d.rentalId === id && d.assetId === identity && d.date === date);
           machineDays.push({
             assetId: identity,
             rentalId: id,
@@ -349,6 +350,7 @@ export function prepareCommercialV2(
           const earlierReports = new Map<string, string>();
           for (const saved of history.flatMap((h) => h.rentals)) {
             if (
+              !sameAnnexRentalIdentity(saved, lot) ||
               saved.commercialInterval?.rentalId !== lot.id ||
               saved.commercial?.mode?.id !== snapshot.mode.id ||
               saved.commercialInterval.to >= period.from

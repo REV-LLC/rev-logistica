@@ -2367,6 +2367,8 @@ export class DocumentsService {
 
     return {
       ...document,
+      historicalCorrectionsEnabled: document.type === DocumentType.REMISSION && document.status === DocumentStatus.CONFIRMED,
+      correction: document.correctionVersion ? await this.latestCorrectionMetadata(document.id) : null,
       creator: document.creator
         ? {
             id: document.creator.id,
@@ -2389,6 +2391,15 @@ export class DocumentsService {
           : null,
       })),
     };
+  }
+
+  private async latestCorrectionMetadata(documentId: string) {
+    const correction = await this.prisma.documentCorrection.findFirst({ where: { documentId, status: 'APPLIED' }, orderBy: [{ appliedAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, reason: true, actorLabel: true, confirmedAt: true, appliedAt: true, result: true } });
+    if (!correction) return null;
+    const activePdf = await this.prisma.fileObject.findFirst({ where: { documentId, fileType: 'GENERATED_DOCUMENT_PDF' }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: { id: true } });
+    const original = (correction.result as any)?.pdf;
+    return { ...correction, pdf: activePdf ? { ...original, fileId: activePdf.id } : null, result: undefined };
   }
 
   async getSharedDocument(shareToken: string) {

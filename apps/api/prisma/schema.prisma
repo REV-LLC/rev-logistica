@@ -448,6 +448,7 @@ enum InventorySnapshotDestinationType {
 }
 
 model User {
+  documentCorrections DocumentCorrection[]
   loanDescriptionRevisions EmployeeLoanDescriptionRevision[]
   implementCommercialOriginReviews ImplementCommercialOriginReview[]
   implementIdentityBridges ImplementIdentityBridge[]
@@ -606,6 +607,7 @@ model Worksite {
 }
 
 model CustomerWorksite {
+  correctionVersion Int @default(0)
   whatsappContactChats WhatsappCustomerChat[] @relation("WhatsappChatWorksite")
   whatsappCustomerRequests WhatsappCustomerRequest[] @relation("WhatsappRequestWorksite")
   annexCodes AnnexConsultationCode[]
@@ -1143,6 +1145,8 @@ model Task {
 }
 
 model Document {
+  correctionVersion Int @default(0)
+  corrections DocumentCorrection[]
   accessoryMovements            AccessoryMovement[]
   accessoryTransitBalances      AccessoryBalance[]
   accessoryProviderReceiptItems AccessoryProviderReceiptItem[]
@@ -1770,6 +1774,8 @@ model EmployeeVehicle {
 }
 
 model FileObject {
+  historicalEvidence Boolean @default(false)
+  deletionPendingAt DateTime?
   employeeDocument EmployeeDocument?
   whatsappEvidence WhatsappReportEvidence[]
   id                  String    @id @default(uuid())
@@ -2428,4 +2434,39 @@ model WhatsappPrivateOpening {
   updatedAt DateTime @updatedAt
   @@unique([phoneNumberId,phone,templateName])
   @@index([status,nextCheckAt])
+}
+
+// A proposal is immutable; confirmation publishes all domain effects atomically.
+model DocumentCorrection {
+  id String @id @default(uuid())
+  documentId String
+  createdBy String
+  requestId String
+  actorLabel String
+  reason String @db.VarChar(2000)
+  request Json
+  payloadHash String @db.VarChar(64)
+  fingerprint String @db.VarChar(64)
+  preview Json
+  status String @default("PREVIEW")
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  confirmedAt DateTime?
+  appliedAt DateTime?
+  stagedPdf Json?
+  beforeState Json?
+  afterState Json?
+  result Json?
+  document Document @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  creator User @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@unique([createdBy, documentId, requestId])
+  @@index([documentId, status, createdAt(sort: Desc)])
+  @@index([expiresAt, status])
+}
+
+// Increments atomically with a correction so caches in every API replica see new history.
+model InventoryCorrectionEpoch {
+  id String @id
+  version Int @default(0)
 }

@@ -1,6 +1,9 @@
 'use client';
 
 import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+import dynamic from 'next/dynamic';
+import { canCorrectRemission } from '@/components/transport/remission-correction';
+import { downloadRemissionCorrectionPdf } from '@/components/transport/remission-correction-pdf';
 
 import AppImage from '@/components/AppImage';
 import ApprovalResolutionDialog from '@/components/transport/ApprovalResolutionDialog';
@@ -57,10 +60,15 @@ import {
   type RequestInventorySourceMode,
 } from '@/components/transport/request-inventory-source';
 
+const RemissionCorrectionDialog = dynamic(() => import('@/components/transport/RemissionCorrectionDialog'), { ssr: false });
+
 const PRINT_LINES_PER_PAGE = 20;
 
 type DocumentDetail = {
   performedByEmployeeName?: string | null;
+  correctionVersion?: number;
+  historicalCorrectionsEnabled?: boolean;
+  correction?: { id: string; reason: string; actorLabel: string; confirmedAt: string | null; appliedAt: string; pdf: { fileId: string; archivedFileIds: string[] } } | null;
   id: string;
   type: string;
   status: string;
@@ -432,6 +440,9 @@ export default function DocumentDetailPage() {
   const isDriverRole = userRole === 'DRIVER';
   const canDecide = userRole === 'ADMIN' || userRole === 'OFFICE';
 
+  const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [correctionPdfLoading, setCorrectionPdfLoading] = useState(false);
+  const correctionPdfActive = useRef(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [document, setDocument] = useState<DocumentDetail | null>(null);
@@ -682,7 +693,15 @@ export default function DocumentDetailPage() {
     return () => window.removeEventListener('afterprint', resetPrintAudience);
   }, []);
 
-  const exportPdf = (audience: 'internal' | 'customer') => {
+  const exportPdf = async (audience: 'internal' | 'customer') => {
+    if (document?.correctionVersion) {
+      if (correctionPdfActive.current) return;
+      correctionPdfActive.current = true; setCorrectionPdfLoading(true); setError(null);
+      try { await downloadRemissionCorrectionPdf(document.correction?.pdf.fileId, document.consecutive); }
+      catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo descargar el PDF oficial corregido.'); }
+      finally { correctionPdfActive.current = false; setCorrectionPdfLoading(false); }
+      return;
+    }
     setPrintAudience(audience);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => window.print());
@@ -1410,6 +1429,7 @@ export default function DocumentDetailPage() {
               </Text> : null}
             </div>
             <Group gap="xs" className={styles.documentActions}>
+              {document?.historicalCorrectionsEnabled === true && canCorrectRemission(document, userRole) ? <Button variant="light" color="orange" onClick={() => setCorrectionOpen(true)}>Corregir remisión</Button> : null}
               {canDecide && document?.status === 'DRAFT' ? (
                 <>
                   <Button
@@ -1440,12 +1460,13 @@ export default function DocumentDetailPage() {
               ) : null}
               <Button
                 variant="light"
-                onClick={() => exportPdf('internal')}
+                onClick={() => void exportPdf('internal')}
+                loading={correctionPdfLoading}
                 disabled={!document}
               >
                 PDF interno
               </Button>
-              <Button onClick={() => exportPdf('customer')} disabled={!document}>
+              <Button onClick={() => void exportPdf('customer')} loading={correctionPdfLoading} disabled={!document}>
                 PDF para cliente
               </Button>
             </Group>
@@ -1806,6 +1827,8 @@ export default function DocumentDetailPage() {
           ))
         ) : null}
       </Container>
+      {document && correctionOpen ? <RemissionCorrectionDialog documentId={document.id} consecutive={document.consecutive} opened
+        onClose={() => setCorrectionOpen(false)} onApplied={async () => { const updated = await api<DocumentDetail>(`/documents/${document.id}`); setDocument(updated); }} /> : null}
       <Modal
         opened={Boolean(providerRemissionRequirements)}
         onClose={() => {

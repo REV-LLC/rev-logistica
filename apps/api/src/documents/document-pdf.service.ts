@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import PDFDocument from 'pdfkit';
@@ -13,7 +13,20 @@ type SharedDocumentFile = {
   mimeType: string | null;
 };
 
+export type DocumentCorrectionTrace = {
+  id: string;
+  reason: string;
+  actor: string;
+  authorizedAt: string;
+};
+
+export function buildHistoricalCorrectionText(correction: DocumentCorrectionTrace) {
+  return `Referencia: ${correction.id}\nAutorizada por: ${correction.actor} - ${formatDocumentDateTime(new Date(correction.authorizedAt))}\nMotivo: ${correction.reason}\nSe conserva la fecha original del documento. La firma y las evidencias adjuntas corresponden al documento original; esta corrección no acredita una nueva entrega ni una nueva firma.`;
+}
+
 export type SharedDocument = {
+  correctionVersion?: number;
+  correction?: DocumentCorrectionTrace;
   type: string;
   status: string;
   consecutive: string | null;
@@ -169,8 +182,8 @@ const TERMS = [
 export class DocumentPdfService {
   private readonly logger = new Logger(DocumentPdfService.name);
 
-  async render(document: SharedDocument) {
-    const assets = await this.prepareAssets(document.files ?? []);
+  async render(document: SharedDocument, options: { requireAllEvidence?: boolean } = {}) {
+    const assets = await this.prepareAssets(document.files ?? [], Boolean(document.correction) || options.requireAllEvidence === true);
     const pdf = new PDFDocument({
       size: 'A4',
       margins: { top: 36, right: 36, bottom: 36, left: 36 },
@@ -189,6 +202,7 @@ export class DocumentPdfService {
 
     this.drawHeader(pdf, document, assets.logo);
     this.drawCustomer(pdf, document);
+    if (document.correction) this.drawCorrection(pdf, document.correction);
     this.drawItems(pdf, document);
     this.drawNotes(pdf, buildPdfObservationText(document.notes));
     this.drawTerms(pdf);
@@ -199,7 +213,7 @@ export class DocumentPdfService {
       assets.signature,
     );
     this.drawEvidence(pdf, document, assets.evidence);
-    this.addPageNumbers(pdf);
+    this.addPageNumbers(pdf, document.correction);
     pdf.end();
     return completed;
   }
@@ -335,6 +349,13 @@ export class DocumentPdfService {
       .text('OBSERVACIÓN', 422, y + 6, { width: 132 });
     pdf.fillColor('#111111');
     pdf.y = y + 20;
+  }
+
+  private drawCorrection(pdf: PDFKit.PDFDocument, correction: DocumentCorrectionTrace) {
+    this.ensureSpace(pdf, 110);
+    this.sectionTitle(pdf, 'CORRECCIÓN HISTÓRICA');
+    pdf.font('Helvetica').fontSize(8).text(buildHistoricalCorrectionText(correction), { width: 523 });
+    pdf.moveDown(0.8);
   }
 
   private drawNotes(pdf: PDFKit.PDFDocument, notes: string | null) {
@@ -522,7 +543,7 @@ export class DocumentPdfService {
     pdf.moveDown(0.5);
   }
 
-  private addPageNumbers(pdf: PDFKit.PDFDocument) {
+  private addPageNumbers(pdf: PDFKit.PDFDocument, correction?: DocumentCorrectionTrace) {
     const range = pdf.bufferedPageRange();
     for (
       let index = range.start;
@@ -530,6 +551,10 @@ export class DocumentPdfService {
       index += 1
     ) {
       pdf.switchToPage(index);
+      if (correction) {
+        pdf.font('Helvetica').fontSize(7).fillColor('#666666')
+          .text(`Corrección histórica: ${correction.id}`, 36, 795, { width: 380, lineBreak: false });
+      }
       pdf
         .font('Helvetica')
         .fontSize(7)
@@ -545,6 +570,7 @@ export class DocumentPdfService {
 
   private async prepareAssets(
     files: SharedDocumentFile[],
+    strictEvidence = false,
   ): Promise<PreparedDocumentAssets> {
     const logo = await this.loadLogo();
     const evidenceFiles = files.filter(
@@ -569,6 +595,11 @@ export class DocumentPdfService {
     const signature = signatureFile
       ? await this.prepareImage(signatureFile, 'Firma de recibido', true)
       : null;
+    if (strictEvidence && (evidence.length !== evidenceFiles.length || (signatureFile && !signature))) {
+      throw new InternalServerErrorException(
+        'No se pudieron conservar todas las fotos y la firma originales en el PDF. Reintenta la corrección cuando las evidencias estén disponibles.',
+      );
+    }
     return { logo, evidence, signature };
   }
 

@@ -91,12 +91,13 @@ export class AnnexesService {
   async list(customerWorksiteId: string) {
     if (!z.string().uuid().safeParse(customerWorksiteId).success)
       throw new BadRequestException('Obra inválida');
-    return this.prisma.annexDraft.findMany({
+    const drafts = await this.prisma.annexDraft.findMany({
       where: { customerWorksiteId },
       orderBy: { periodFrom: 'desc' },
       take: 100,
-      include: { revisions: { orderBy: { revision: 'desc' }, take: 1 } },
+      include: { customerWorksite: { select: { correctionVersion: true } }, revisions: { orderBy: { revision: 'desc' }, take: 1 } },
     });
+    return drafts.map(({ customerWorksite, ...draft }) => ({ ...draft, sourceCorrectionVersion: customerWorksite.correctionVersion }));
   }
   async library(query: {
     customerId?: string;
@@ -219,10 +220,11 @@ export class AnnexesService {
   async get(id: string) {
     const draft = await this.prisma.annexDraft.findUnique({
       where: { id },
-      include: { revisions: { orderBy: { revision: 'desc' }, take: 1 } },
+      include: { customerWorksite: { select: { correctionVersion: true } }, revisions: { orderBy: { revision: 'desc' }, take: 1 } },
     });
     if (!draft) throw new NotFoundException('Borrador no encontrado');
-    return draft;
+    const { customerWorksite, ...snapshot } = draft;
+    return { ...snapshot, sourceCorrectionVersion: customerWorksite.correctionVersion };
   }
   async history(id: string) {
     await this.get(id);
@@ -308,10 +310,13 @@ export class AnnexesService {
     const periodFrom = new Date(`${input.period.from}T00:00:00Z`);
     const periodTo = new Date(`${input.period.to}T00:00:00Z`);
     const savedDraft = await this.prisma.$transaction(async (tx) => {
-      const site = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-        SELECT id FROM "CustomerWorksite" WHERE id = ${customerWorksiteId} FOR UPDATE
+      const site = await tx.$queryRaw<Array<{ id: string; correctionVersion: number }>>(Prisma.sql`
+        SELECT id, "correctionVersion" FROM "CustomerWorksite" WHERE id = ${customerWorksiteId} FOR UPDATE
       `);
       if (!site.length) throw new NotFoundException('Obra no encontrada');
+      if ((site[0].correctionVersion ?? 0) !== (input.sourceCorrectionVersion ?? 0)) throw new ConflictException('El historial de esta obra fue corregido. Actualiza el anexo en vivo y revisa sus cambios antes de guardar.');
+      // Consultation token is transport metadata, not part of an immutable commercial snapshot.
+      delete input.sourceCorrectionVersion;
       const employeeIds = [
         ...new Set(
           input.machineDays.flatMap((day) =>
@@ -532,7 +537,7 @@ export class AnnexesService {
           update: { value },
         });
       }
-      return { ...draft, revisions: [saved] };
+      return { ...draft, revisions: [saved], sourceCorrectionVersion: site[0].correctionVersion ?? 0 };
     }, { timeout: 30000 });
     await this.losses.invalidate(customerWorksiteId, (input.additionalCharges ?? []).flatMap(charge => charge.inventoryLoss ? [charge.inventoryLoss.ownerWarehouseId] : []));
     return savedDraft;
