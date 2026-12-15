@@ -1,6 +1,7 @@
 'use client';
 
 import { CatalogSelect } from '@/components/catalog/CatalogSelect';
+import dynamic from 'next/dynamic';
 import { restoreDocumentComposition } from './request-items';
 import { getRequestInventorySourceMode, getRequestSourceWarehouseId, type RequestInventorySourceMode } from './request-inventory-source';
 
@@ -82,6 +83,8 @@ import { useRequestSignature } from './use-request-signature';
 import { useRequestSubmission } from './use-request-submission';
 import { useRequestsList } from './use-requests-list';
 import type { TabletEmployeeContext } from './TabletDocumentGate';
+const RemissionCorrectionDialog = dynamic(() => import('./RemissionCorrectionDialog'), { ssr: false });
+
 export default function TransportRequestsWorkspace({
   mode = 'requests',
   tabletEmployee = null,
@@ -155,6 +158,7 @@ export default function TransportRequestsWorkspace({
     setDocumentsRequest,
     loadRequests,
   } = useRequestsList();
+  const [correctionRequest, setCorrectionRequest] = useState<RequestDocument | null>(null);
   const [editingRequestId, setEditingRequestId] = useState<string | null>(null);
   const [autosaveDraftId, setAutosaveDraftId] = useState<string | null>(null);
   const [autosaveReady, setAutosaveReady] = useState(false);
@@ -1146,6 +1150,7 @@ export default function TransportRequestsWorkspace({
                 requestColumns={requestColumns}
                 setDocumentsRequest={setDocumentsRequest}
                 canDecide={canDecide}
+                onCorrect={setCorrectionRequest}
                 editRequest={editRequest}
                 decidingId={decidingId}
                 decideRequest={decideRequest}
@@ -1375,6 +1380,9 @@ export default function TransportRequestsWorkspace({
         }
         onItemAddedNotice={setItemsAddedNotice}
       />
+
+      {correctionRequest ? <RemissionCorrectionDialog documentId={correctionRequest.id} consecutive={correctionRequest.consecutive} opened
+        onClose={() => setCorrectionRequest(null)} onApplied={async () => { await loadRequests(); setSubmitResult('Corrección histórica aplicada. El PDF anterior y la auditoría se conservaron.'); }} /> : null}
 
       <RequestDocumentsDialog
         documentsRequest={documentsRequest}
