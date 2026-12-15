@@ -1,3 +1,5 @@
+import { json } from 'express';
+import { UppercaseBodyMiddleware } from '../common/middleware/uppercase-body.middleware';
 import { FilesService } from '../files/files.service';
 import { INestApplication } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
@@ -144,6 +146,9 @@ qa('historical remission corrections with real PostgreSQL', () => {
     source = module.get(AnnexSourceService);
     pdf = module.get(DocumentPdfSnapshotService);
     application = module.createNestApplication();
+    application.use(json());
+    const uppercase = new UppercaseBodyMiddleware();
+    application.use(uppercase.use.bind(uppercase));
     await application.init();
   });
   beforeEach(() => {
@@ -1053,24 +1058,22 @@ qa('historical remission corrections with real PostgreSQL', () => {
                   : {}),
               },
             });
-            await module
-              .get(InventoryService)
-              .moveIn(
-                {
-                  documentId: returned.id,
-                  warehouseId: f.warehouse.id,
-                  customerWorksiteId: f.sites[0].id,
-                  items: [
-                    {
-                      skuId: f.skus[0].id,
-                      quantity: 1,
-                      ownerWarehouseId: f.warehouse.id,
-                    },
-                  ],
-                },
-                f.actor.id,
-                tx,
-              );
+            await module.get(InventoryService).moveIn(
+              {
+                documentId: returned.id,
+                warehouseId: f.warehouse.id,
+                customerWorksiteId: f.sites[0].id,
+                items: [
+                  {
+                    skuId: f.skus[0].id,
+                    quantity: 1,
+                    ownerWarehouseId: f.warehouse.id,
+                  },
+                ],
+              },
+              f.actor.id,
+              tx,
+            );
             await tx.document.update({
               where: { id: returned.id },
               data: { status: 'CONFIRMED' },
