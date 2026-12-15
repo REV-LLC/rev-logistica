@@ -18,6 +18,7 @@ export class ProviderReturnsService {
     const rows = await this.prisma.stockLedger.findMany({
       where: {
         movementType: { in: [MovementType.TRANSIT, MovementType.IN] },
+        worksiteTransferId:null,
         refDocumentType: DocumentType.RETURN,
         reversedByDocumentId: null,
         document: { status: DocumentStatus.CONFIRMED, ...(user.role === Role.DRIVER ? { createdBy: user.id } : {}) },
@@ -107,6 +108,7 @@ export class ProviderReturnsService {
       for (const ledger of ledgers) {
         const quantity = requested.get(ledger.id)!;
         const delivered = ledger.providerReceiptItems.reduce((sum, item) => sum + Number(item.quantity), 0);
+        if(ledger.worksiteTransferId)throw new BadRequestException('Este movimiento es un traslado entre obras; no es una devolución al proveedor.');
         const isTransit = ledger.movementType === MovementType.TRANSIT;
         const isInRevCustody =
           ledger.movementType === MovementType.IN &&

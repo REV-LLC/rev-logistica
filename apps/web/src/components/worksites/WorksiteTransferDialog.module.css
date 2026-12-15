@@ -1,0 +1,24 @@
+.content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lots {
+  max-height: 320px;
+  overflow: auto;
+  padding: 2px;
+}
+.footer {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0;
+  background: var(--mantine-color-body);
+  z-index: 2;
+}
+@media (max-width: 48em) {
+  .footer > * {
+    flex: 1 1 100%;
+  }
+  .lots {
+    max-height: 240px;
+  }
+}

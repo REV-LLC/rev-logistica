@@ -1,3 +1,8 @@
+import {
+  transferBillingContext,
+  transferBillingRows,
+  applyTransferBillingTerms,
+} from './worksite-transfer-billing';
 import { correctionRevisionMarker, omitCorrectedHistory, type AnnexCorrectionSourceContext } from './annex-correction-scope';
 import {
   applyCustomerPricing,
@@ -103,14 +108,26 @@ export class AnnexSourceService {
         label: row.asset ? `${row.asset.publicCode} · ${sku.name}` : sku.name,
         price: sku.price?.toString() ?? null,
         replacementValue: sku.replacementValue?.toString() ?? null,
-        ...(row.ownerWarehouseId ? { owners: [...(previous?.owners ?? []), { id: row.ownerWarehouseId, name: row.ownerWarehouse.name }] } : {}),
+        ...(row.ownerWarehouseId
+          ? {
+              owners: [
+                ...(previous?.owners ?? []),
+                { id: row.ownerWarehouseId, name: row.ownerWarehouse.name },
+              ],
+            }
+          : {}),
       });
     }
     return [...options.values()].sort((a, b) =>
       a.label.localeCompare(b.label, 'es', { numeric: true }),
     );
   }
-  private preparePeriod(customerWorksiteId: string, from: string, to: string, through: string) {
+  private preparePeriod(
+    customerWorksiteId: string,
+    from: string,
+    to: string,
+    through: string,
+  ) {
     if (!z.string().uuid().safeParse(customerWorksiteId).success)
       throw new BadRequestException('Obra inválida');
     [from, to, through].forEach(civilDate);
@@ -120,11 +137,28 @@ export class AnnexSourceService {
     return { period, policy };
   }
 
-  async prepare(customerWorksiteId: string, from: string, to: string, through: string, live = false) {
+  async prepare(
+    customerWorksiteId: string,
+    from: string,
+    to: string,
+    through: string,
+    live = false,
+  ) {
     this.preparePeriod(customerWorksiteId, from, to, through);
     return this.prisma.$transaction(
-      tx => this.prepareInTransaction(tx, customerWorksiteId, from, to, through, live),
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 30000 },
+      (tx) =>
+        this.prepareInTransaction(
+          tx,
+          customerWorksiteId,
+          from,
+          to,
+          through,
+          live,
+        ),
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+        timeout: 30000,
+      },
     );
   }
 
@@ -138,7 +172,12 @@ export class AnnexSourceService {
     live = false,
     correction?: AnnexCorrectionSourceContext,
   ) {
-    const { period, policy } = this.preparePeriod(customerWorksiteId, from, to, through);
+    const { period, policy } = this.preparePeriod(
+      customerWorksiteId,
+      from,
+      to,
+      through,
+    );
     const site = await tx.customerWorksite.findUnique({
       where: { id: customerWorksiteId },
       select: {
@@ -171,10 +210,13 @@ export class AnnexSourceService {
         );
       return {
         site,
-        input: { ...storedInput.data, ...((site.correctionVersion ?? 0) > 0 ? { sourceCorrectionVersion: site.correctionVersion } : {}) },
-        result: invoiced.result as unknown as ReturnType<
-          typeof calculateAnnex
-        >,
+        input: {
+          ...storedInput.data,
+          ...((site.correctionVersion ?? 0) > 0
+            ? { sourceCorrectionVersion: site.correctionVersion }
+            : {}),
+        },
+        result: invoiced.result as unknown as ReturnType<typeof calculateAnnex>,
         sourceIssues: invoiced.sourceIssues as unknown as ReturnType<
           typeof inventoryToAnnex
         >['issues'],
@@ -266,6 +308,8 @@ export class AnnexSourceService {
                 assetId: true,
                 condition: true,
                 quantity: true,
+                id: true,
+                continuesRental: true,
                 billingCutoffDate: true,
               },
             },
@@ -286,7 +330,15 @@ export class AnnexSourceService {
     ];
     // A correction posted after the cut can cancel an earlier posting.
     // Read only its evidence; never add subsequent movements to this annex.
-    const rows = reversalIds.length
+    const transferContext = await transferBillingContext(
+      tx,
+      customerWorksiteId,
+    );
+    if (transferContext.length > 10000)
+      throw new BadRequestException(
+        'El historial de traslados requiere procesamiento por lotes',
+      );
+    const effectiveRows = reversalIds.length
       ? effectiveAnnexRows(
           physicalRows,
           await tx.stockLedger.findMany({
@@ -302,6 +354,7 @@ export class AnnexSourceService {
           }),
         )
       : physicalRows;
+    const rows = transferBillingRows(effectiveRows, transferContext);
     const source = inventoryToAnnex(
       rows.map((row) => ({
         ...row,
@@ -341,14 +394,26 @@ export class AnnexSourceService {
       if (!parsed.success) return [];
       const historical = {
         input: parsed.data,
-        result: draft.revisions[0].result as unknown as ReturnType<typeof calculateAnnex>,
+        result: draft.revisions[0].result as unknown as ReturnType<
+          typeof calculateAnnex
+        >,
       };
       // Rebuilt earlier cuts of this correction carry valid paid-day history.
       // Older snapshots of the erroneous delivery must not restore its mode or credits.
-      const correctedHere = correction && draft.revisions[0].reason?.includes(correctionRevisionMarker(correction.correctionId));
-      return [correction && !correctedHere
-        ? omitCorrectedHistory(historical.input, historical.result, correction)
-        : historical];
+      const correctedHere =
+        correction &&
+        draft.revisions[0].reason?.includes(
+          correctionRevisionMarker(correction.correctionId),
+        );
+      return [
+        correction && !correction.preserveCommercialHistory && !correctedHere
+          ? omitCorrectedHistory(
+              historical.input,
+              historical.result,
+              correction,
+            )
+          : historical,
+      ];
     });
     const priorCut = previousFortnight(from);
     const previous = history.find((h) => h.input.period.to === priorCut.to);
@@ -363,6 +428,7 @@ export class AnnexSourceService {
       period,
       customerWorksiteId,
       history.map((h) => h.input),
+      transferContext,
     );
     const daily = dailyRentals(commercial.rentals, commercial.machineDays);
     source.rentals = daily.rentals;
@@ -377,8 +443,7 @@ export class AnnexSourceService {
         );
         if (movement?.refDocumentId && movement.document) {
           sourceRef.documentId = movement.refDocumentId;
-          sourceRef.documentNumber =
-            movement.document.consecutive ?? undefined;
+          sourceRef.documentNumber = movement.document.consecutive ?? undefined;
         }
       }
     }
@@ -389,6 +454,12 @@ export class AnnexSourceService {
       ? billingStartRuleSchema.parse(billingSetting.value)
       : null;
     applyDailyBillingStart(source.rentals, rows, billingRule);
+    applyTransferBillingTerms(
+      { period, policy, rentals: source.rentals, machineDays: [] },
+      transferContext,
+      customerWorksiteId,
+      false,
+    );
     source.machineDays = [];
     if (daily.excluded)
       source.issues.push({
@@ -440,14 +511,10 @@ export class AnnexSourceService {
         time += 86400000
       ) {
         const date = new Date(time).toISOString().slice(0, 10);
-        if (
-          rental.commercialInterval &&
-          date > rental.commercialInterval.to
-        )
+        if (rental.commercialInterval && date > rental.commercialInterval.to)
           break;
         const cut = history.find(
-          (h) =>
-            h.input.period.from <= date && h.input.period.through >= date,
+          (h) => h.input.period.from <= date && h.input.period.through >= date,
         );
         if (cut) {
           const line = cut.result.lines.find(
@@ -477,16 +544,13 @@ export class AnnexSourceService {
           );
           if (cut) {
             const line = cut.result.lines.find(
-              (l) =>
-                l.key === `${range.rentalId}:${date}` && l.kind === 'DAY',
+              (l) => l.key === `${range.rentalId}:${date}` && l.kind === 'DAY',
             );
             if (line && !line.waived)
               priorDays = priorDays.plus(line.billableUnits);
           } else {
             reconstructed = true;
-            if (
-              !policy.excludedWeekdays.includes(new Date(time).getUTCDay())
-            )
+            if (!policy.excludedWeekdays.includes(new Date(time).getUTCDay()))
               priorDays = priorDays.plus(1);
           }
         }
@@ -506,9 +570,7 @@ export class AnnexSourceService {
         (previousDay
           ? previous?.input.policy.minimumHoursByAsset?.[day.assetId]
           : undefined) ??
-        siteMinimums.hours[
-          `${day.assetId}:${day.commercial?.mode?.id}:HOUR`
-        ] ??
+        siteMinimums.hours[`${day.assetId}:${day.commercial?.mode?.id}:HOUR`] ??
         siteMinimums.hours[day.assetId] ??
         day.commercial?.mode?.minimum.value ??
         '0';
@@ -533,23 +595,34 @@ export class AnnexSourceService {
       rows.flatMap((row) => (row.sku ? [row.sku] : [])),
     );
     const storedRevision = currentDraft?.revisions[0];
-    const savedInput = storedRevision ? annexInputSchema.safeParse(storedRevision.input) : null;
+    const savedInput = storedRevision
+      ? annexInputSchema.safeParse(storedRevision.input)
+      : null;
     if (savedInput && !savedInput.success) {
-      throw new BadRequestException('No se pudieron leer las reglas guardadas de este anexo');
+      throw new BadRequestException(
+        'No se pudieron leer las reglas guardadas de este anexo',
+      );
     }
-    applyCustomerPricing(source.rentals, customerPricing?.value, history.map(cut => cut.input), savedInput?.data?.rentals);
+    applyCustomerPricing(
+      source.rentals,
+      customerPricing?.value,
+      history.map((cut) => cut.input),
+      savedInput?.data?.rentals,
+    );
     let input: AnnexInput = {
       period,
       policy,
       rentals: source.rentals,
       machineDays: source.machineDays,
     };
+    applyTransferBillingTerms(input, transferContext, customerWorksiteId);
     if (savedInput?.data) {
       const applied = applySavedAnnexRules(input, savedInput.data);
       input = applied.input;
       source.issues.push(...applied.issues);
     }
-    if ((site.correctionVersion ?? 0) > 0) input.sourceCorrectionVersion = site.correctionVersion;
+    if ((site.correctionVersion ?? 0) > 0)
+      input.sourceCorrectionVersion = site.correctionVersion;
     return {
       site,
       input,
@@ -559,8 +632,7 @@ export class AnnexSourceService {
       ...(live
         ? {
             revision: currentDraft?.revision ?? 0,
-            invoiceNumber:
-              currentDraft?.revisions[0]?.invoiceNumber ?? null,
+            invoiceNumber: currentDraft?.revisions[0]?.invoiceNumber ?? null,
             draftId: currentDraft?.id ?? null,
             consultedAt: new Date().toISOString(),
           }

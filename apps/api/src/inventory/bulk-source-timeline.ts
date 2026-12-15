@@ -47,7 +47,7 @@ export async function assertBulkSourceTimeline(
           CASE l."movementType" WHEN 'OUT' THEN -l.quantity
             WHEN 'ON_SITE' THEN l.quantity ELSE -l.quantity END
         WHEN ${kind} = 'OWNER' THEN
-          CASE WHEN l."movementType" IN ('IN', 'TRANSIT') AND l."customerWorksiteId" IS NOT NULL THEN l.quantity
+          CASE WHEN l."movementType" IN ('IN', 'TRANSIT') AND l."customerWorksiteId" IS NOT NULL AND l."worksiteTransferId" IS NULL THEN l.quantity
             WHEN l."movementType" = 'ON_SITE' THEN -l.quantity
             WHEN l."warehouseId" = r."locationId" AND l."customerWorksiteId" IS NULL THEN l.quantity
             ELSE 0 END

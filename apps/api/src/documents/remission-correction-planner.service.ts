@@ -124,6 +124,22 @@ export class RemissionCorrectionPlanner {
       Prisma.sql`SELECT id FROM "Document" WHERE id=${documentId} FOR UPDATE`,
     );
     const doc = await this.load(tx, documentId);
+    if (
+      await tx.worksiteTransfer.count({
+        where: {
+          OR: [
+            { outboundDocumentId: documentId },
+            { inboundDocumentId: documentId },
+            {
+              lines: { some: { sourceLedger: { refDocumentId: documentId } } },
+            },
+          ],
+        },
+      })
+    )
+      throw new BadRequestException(
+        'Esta remisión participa en un traslado entre obras. Revisa su historial de traslados antes de modificarla.',
+      );
     if (doc.status !== 'CONFIRMED' || doc.type !== 'REMISSION')
       throw new BadRequestException(
         'Solo se pueden corregir remisiones aprobadas.',

@@ -1,7 +1,7 @@
-# Fondo cristal ahumado en mayor resolución
+# Traslados entre obras del mismo cliente
 
-El fondo cristal ahumado ahora se sirve en una versión reescalada de 3840 x 2160 píxeles, en WebP sin compresión con pérdida, conservando el diseño aprobado para las pantallas grandes.
+Desde el detalle de una obra, administración y oficina pueden usar «Trasladar entre obras» para elegir equipos o cantidades y otra obra del mismo cliente.
 
-Se conservan los fondos fotográficos de inicio, empleados y las páginas que ya tenían su propia imagen. Los documentos, PDF y hojas impresas mantienen el fondo blanco.
+Si hubo un error de oficina, la rectificación conserva el inicio de cobro original. Si el cliente pidió un traslado físico, origen cobra hasta el día de llegada incluido, también durante el tránsito; destino empieza al día siguiente. La llegada puede registrarse después de la salida desde el historial de la obra.
 
-Este cambio solo actualiza la imagen y no modifica datos, permisos ni operaciones de inventario.
+Antes de confirmar se muestran equipos, propietarios, fechas de cobro y anexos afectados. Se generan PDFs y nuevas revisiones de anexos, conservando las anteriores y sus referencias de factura. Las dependencias que requieren revisión se explican en pantalla. No se envían correos ni WhatsApp automáticamente.

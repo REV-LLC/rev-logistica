@@ -6,6 +6,7 @@ export type AnnexCorrectionScope = {
   ledgerIds: string[];
   documentItemIds?: string[];
   wholeDocument?: boolean;
+  preserveCommercialHistory?: boolean;
 };
 export type AnnexCorrectionSourceContext = AnnexCorrectionScope & {
   correctionId: string;

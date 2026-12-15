@@ -298,6 +298,7 @@ export class BalanceReportsService {
           const transits = await tx.stockLedger.findMany({
             where: {
               movementType: 'TRANSIT',
+              worksiteTransferId: null,
               refDocumentType: 'RETURN',
               reversedByDocumentId: null,
               document: { status: 'CONFIRMED' },
@@ -355,6 +356,47 @@ export class BalanceReportsService {
               source: 'INVENTORY',
             });
           }
+        }
+        if (
+          query.report === BalanceReportKind.GENERAL ||
+          query.report === BalanceReportKind.PROVIDERS
+        ) {
+          const transfers = await tx.worksiteTransfer.findMany({
+            where: { status: 'IN_TRANSIT' },
+            include: {
+              originSite: { select: siteSelect },
+              destinationSite: { select: siteSelect },
+              lines: {
+                include: { sku: true, asset: { include: { sku: true } } },
+              },
+            },
+          });
+          for (const transfer of transfers)
+            for (const line of transfer.lines) {
+              if (!keepOwner(line.ownerWarehouseId)) continue;
+              rows.push({
+                ...this.baseRow(line.ownerWarehouseId, warehouseById, {}),
+                itemKey: line.assetId
+                  ? `asset:${line.assetId}`
+                  : `sku:${line.skuId}`,
+                reference:
+                  line.asset?.description ||
+                  line.asset?.sku.name ||
+                  line.sku?.name ||
+                  'Equipo',
+                identification:
+                  line.asset?.internalNumber != null
+                    ? `#${line.asset.internalNumber}`
+                    : line.asset?.serialOrEngine || '',
+                controlType: line.assetId ? 'SERIAL' : 'BULK',
+                isImplement:
+                  line.asset?.isImplement ?? line.sku?.isImplement ?? false,
+                locationType: 'TRANSIT',
+                locationName: `Traslado entre obras: ${transfer.originSite.worksite.name} → ${transfer.destinationSite.worksite.name}`,
+                quantity: Number(line.quantity),
+                source: 'INVENTORY',
+              });
+            }
         }
         // Unconverted historical implements still have real stock. Bridges are
         // excluded: their native Asset/SKU is already present above.

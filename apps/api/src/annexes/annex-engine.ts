@@ -347,6 +347,7 @@ export function calculateAnnex(value: unknown) {
       if (date < rental.deliveredOn) continue;
       let balance = initial;
       if (date < (rental.billingStartsOn ?? rental.deliveredOn)) {
+        if (rental.billingStartExclusive) continue;
         if (date !== rental.deliveredOn) continue;
         // A same-day rental still bills once, even when the remaining units start tomorrow.
         balance = rental.returns
@@ -495,13 +496,16 @@ export function calculateAnnex(value: unknown) {
         >();
         for (const event of rental.returns) {
           if (
+            !event.continuesRental &&
             event.date >= from &&
             event.date <= through &&
             (!interval ||
               (event.date >= interval.from && event.date <= interval.to))
           ) {
             const includeDay =
-              !event.loss && (Boolean(event.billingCutoffDate) || input.policy.includeReturnDay);
+              !event.loss &&
+              (Boolean(event.billingCutoffDate) ||
+                input.policy.includeReturnDay);
             const key = `${event.date}:${includeDay}`;
             returnsByDate.set(key, {
               date: event.date,

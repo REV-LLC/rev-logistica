@@ -5,6 +5,8 @@ import type { AnnexInput } from './annex-input';
 import { returnBillingSlices } from './annex-return-cutoffs';
 export type InventorySourceRow = {
   id: string;
+  rentalSourceLedgerId?: string;
+  billingDocumentItemId?: string | null;
   movementType: string;
   quantity: Prisma.Decimal;
   effectiveAt: Date;
@@ -13,6 +15,8 @@ export type InventorySourceRow = {
   reversedByDocumentId: string | null;
   sku: {
     id: string;
+    rentalSourceLedgerId?: string;
+    billingDocumentItemId?: string | null;
     name: string;
     price: Prisma.Decimal | null;
     chargeType: string;
@@ -27,6 +31,7 @@ export type InventorySourceRow = {
       condition: string | null;
       quantity: Prisma.Decimal | null;
       billingCutoffDate: Date | null;
+      continuesRental?: boolean;
     }>;
   } | null;
 };
@@ -68,7 +73,9 @@ export function inventoryToAnnex(
         problem = 'Movimiento asociado a un documento no confirmado';
         break;
       }
-      if (!['OUT', 'ON_SITE', 'IN', 'TRANSIT', 'LOSS'].includes(row.movementType)) {
+      if (
+        !['OUT', 'ON_SITE', 'IN', 'TRANSIT', 'LOSS'].includes(row.movementType)
+      ) {
         problem = 'Movimiento de ajuste en obra pendiente de conciliación';
         break;
       }
@@ -113,6 +120,11 @@ export function inventoryToAnnex(
         for (const slice of slices) {
           let remaining = slice.quantity;
           for (const lot of lots) {
+            if (
+              row.rentalSourceLedgerId &&
+              lot.input.source.reference !== row.rentalSourceLedgerId
+            )
+              continue;
             if (remaining.isZero()) break;
             const amount = Prisma.Decimal.min(lot.remaining, remaining);
             if (amount.isZero()) continue;
@@ -125,6 +137,9 @@ export function inventoryToAnnex(
             remaining = remaining.minus(amount);
             lot.input.returns.push({
               date,
+              ...(row.document?.items?.some((item) => item.continuesRental)
+                ? { continuesRental: true }
+                : {}),
               ...(row.movementType === 'LOSS' ? { loss: true } : {}),
               ...(slice.cutoff ? { billingCutoffDate: slice.cutoff } : {}),
               quantity: amount.toString(),

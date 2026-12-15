@@ -94,7 +94,7 @@ export class DocumentPdfSnapshotService {
     const fileName = this.documentPdf.fileName(document);
     const config = this.getR2Config();
     const storage = this.createR2Client(config);
-    const immutable = objectKey.includes('/corrections/');
+    const immutable = (objectKey.includes('/corrections/') || objectKey.includes('/worksite-transfers/'));
     const sourceHash = immutable ? this.stageSourceHash(document, actorId) : undefined;
     const metadata = (sizeBytes: number): StagedDocumentPdf => ({
       documentId: document.id, entityType: 'DOCUMENT', entityId: document.id,
@@ -134,6 +134,60 @@ export class DocumentPdfSnapshotService {
       throw error;
     }
     return metadata(buffer.length);
+  }
+
+  async stageTransfer(
+    document: SharedDocument & { id: string; createdBy: string },
+    commandId: string,
+    actorId: string,
+  ) {
+    return this.stage(
+      document,
+      `document/${document.id}/worksite-transfers/${commandId}.pdf`,
+      actorId,
+      true,
+    );
+  }
+  async publishTransfer(
+    tx: Prisma.TransactionClient,
+    staged: StagedDocumentPdf,
+    commandId: string,
+    actorId: string,
+  ) {
+    if (
+      staged.objectKey !==
+        `document/${staged.documentId}/worksite-transfers/${commandId}.pdf` ||
+      staged.entityId !== staged.documentId ||
+      staged.fileType !== GENERATED_DOCUMENT_PDF || staged.category !== GENERATED_DOCUMENT_PDF_CATEGORY ||
+      staged.mimeType !== 'application/pdf' || !Number.isInteger(staged.sizeBytes) ||
+      staged.sizeBytes <= 0 ||
+      staged.storageProvider !== 'R2'
+    )
+      throw new ConflictException('El PDF no corresponde al traslado.');
+    await tx.$queryRaw(
+      Prisma.sql`SELECT id FROM "Document" WHERE id=${staged.documentId} FOR UPDATE`,
+    );
+    const old = await tx.fileObject.findMany({
+      where: {
+        documentId: staged.documentId,
+        fileType: GENERATED_DOCUMENT_PDF,
+      },
+      select: { id: true, objectKey: true },
+    });
+    if (old.length === 1 && old[0].objectKey === staged.objectKey)
+      return { id: old[0].id };
+    await tx.fileObject.updateMany({
+      where: { id: { in: old.map((f) => f.id) } },
+      data: {
+        fileType: ARCHIVED_DOCUMENT_PDF,
+        category: 'WORKSITE_TRANSFER_PRIOR_PDF',
+        historicalEvidence: true,
+      },
+    });
+    return tx.fileObject.create({
+      data: { ...staged, createdBy: actorId, historicalEvidence: true },
+      select: { id: true, documentId: true },
+    });
   }
 
   async stageCorrection(
@@ -293,6 +347,8 @@ export class DocumentPdfSnapshotService {
         id: true,
         createdBy: true,
         performedByEmployeeName: true,
+        worksiteTransferDeparture:{select:{number:true,mode:true,reason:true,actorLabel:true,arrivedAt:true,originSite:{select:{worksite:{select:{name:true}}}},destinationSite:{select:{worksite:{select:{name:true}}}}}},
+        worksiteTransferArrival:{select:{number:true,mode:true,reason:true,actorLabel:true,arrivedAt:true,originSite:{select:{worksite:{select:{name:true}}}},destinationSite:{select:{worksite:{select:{name:true}}}}}},
         correctionVersion: true,
         corrections: {
           where: { status: 'APPLIED' },
@@ -400,19 +456,43 @@ export class DocumentPdfSnapshotService {
     const isOnSite = this.parseDeliveryMode(document.notes) === 'ON_SITE';
     const { creator: _creator, corrections, ...pdfDocument } = document;
     const correction = corrections[0];
+    const transfer=document.worksiteTransferDeparture??document.worksiteTransferArrival;
 
     return {
       ...pdfDocument,
+      ...(transfer
+        ? {
+            transfer: {
+              code: `TR-${String(transfer.number).padStart(6, '0')}`,
+              mode: transfer.mode,
+              phase: document.worksiteTransferDeparture
+                ? 'DEPARTURE'
+                : 'ARRIVAL',
+              origin: transfer.originSite.worksite.name,
+              destination: transfer.destinationSite.worksite.name,
+              actor: transfer.actorLabel,
+              reason: transfer.reason,
+              arrivedOn: transfer.arrivedAt
+                ? new Intl.DateTimeFormat('en-CA', {
+                    timeZone: 'America/Bogota',
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                  }).format(transfer.arrivedAt)
+                : null,
+            },
+          }
+        : {}),
       ...(correction ? { correction: {
         id: correction.id, reason: correction.reason, actor: correction.actorLabel,
         authorizedAt: (correction.confirmedAt ?? correction.appliedAt ?? correction.createdAt).toISOString(),
       } } : {}),
       responsibles: {
         preparedBy,
-        transportedBy: isOnSite
+        transportedBy: transfer ? transfer.mode==='CORRECTION'?'No aplica - rectificación histórica':'Traslado entre obras; conductor no registrado' : isOnSite
           ? (driverName ?? 'Sin conductor asignado')
           : 'No aplica - retiro en bodega',
-        deliveredBy: isOnSite
+        deliveredBy: transfer ? transfer.mode==='CORRECTION'?'No aplica - rectificación histórica':'Registro de oficina' : isOnSite
           ? (driverName ?? 'Sin conductor asignado')
           : (dispatcherName ?? 'Sin despachador asignado'),
         receivedBy: receiverName,

@@ -1,4 +1,5 @@
 export type SerializedLedgerMovement = {
+  worksiteTransferId?: string | null;
   id: string;
   assetId: string | null;
   ownerWarehouseId: string;

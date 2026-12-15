@@ -1,3 +1,6 @@
+import { WorksiteTransferPlanner } from '../worksite-transfers/worksite-transfer-planner.service';
+import { WorksiteTransfersService } from '../worksite-transfers/worksite-transfers.service';
+import { WorksiteTransfersController } from '../worksite-transfers/worksite-transfers.controller';
 import { AnnexesModule } from '../annexes/annexes.module';
 import { RemissionCorrectionsService } from './remission-corrections.service';
 import { RemissionCorrectionPlanner } from './remission-correction-planner.service';
@@ -25,7 +28,12 @@ import { LegacyEquipmentOriginsService } from './legacy-equipment-origins.servic
     DocumentEmailsModule,
     DocumentMessagesModule,
   ],
-  controllers: [RemissionCorrectionsController, DocumentsController, PublicDocumentsController, LegacyEquipmentOriginsController],
-  providers: [RemissionCorrectionsService, RemissionCorrectionPlanner, DocumentsService, LegacyEquipmentOriginsService],
+  controllers: [
+    WorksiteTransfersController,
+    RemissionCorrectionsController, DocumentsController, PublicDocumentsController, LegacyEquipmentOriginsController],
+  providers: [
+    WorksiteTransfersService,
+    WorksiteTransferPlanner,
+    RemissionCorrectionsService, RemissionCorrectionPlanner, DocumentsService, LegacyEquipmentOriginsService],
 })
 export class DocumentsModule {}

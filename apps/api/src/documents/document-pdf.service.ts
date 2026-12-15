@@ -25,6 +25,17 @@ export function buildHistoricalCorrectionText(correction: DocumentCorrectionTrac
 }
 
 export type SharedDocument = {
+  transfer?: {
+    code: string;
+    mode: string;
+    phase: string;
+    origin: string;
+    destination: string;
+    actor: string;
+    reason: string;
+    arrivedOn: string | null;
+  };
+
   correctionVersion?: number;
   correction?: DocumentCorrectionTrace;
   type: string;
@@ -203,6 +214,24 @@ export class DocumentPdfService {
     this.drawHeader(pdf, document, assets.logo);
     this.drawCustomer(pdf, document);
     if (document.correction) this.drawCorrection(pdf, document.correction);
+    if (document.transfer) {
+      const transfer = document.transfer;
+      this.ensureSpace(pdf, 130);
+      this.sectionTitle(
+        pdf,
+        transfer.mode === 'CORRECTION'
+          ? 'RECTIFICACIÓN HISTÓRICA DE OBRA'
+          : 'TRASLADO ENTRE OBRAS',
+      );
+      pdf
+        .font('Helvetica')
+        .fontSize(9)
+        .text(
+          `${transfer.code} · Origen: ${transfer.origin}\nDestino: ${transfer.destination}\nRegistrado por: ${transfer.actor}\nMotivo: ${transfer.reason}\n${transfer.mode === 'CORRECTION' ? 'Conserva el inicio de cobro original. Las evidencias y firma originales permanecen en la remisión de origen. Este documento no acredita una nueva firma.' : transfer.arrivedOn ? 'Origen cobra hasta ' + transfer.arrivedOn + ' inclusive. Destino cobra desde el día siguiente.' : 'Llegada pendiente de registrar. El equipo sigue cobrando en origen durante el tránsito.'}`,
+          { width: 523 },
+        );
+      pdf.moveDown(0.8);
+    }
     this.drawItems(pdf, document);
     this.drawNotes(pdf, buildPdfObservationText(document.notes));
     this.drawTerms(pdf);
@@ -218,17 +247,39 @@ export class DocumentPdfService {
     return completed;
   }
 
-  fileName(document: Pick<SharedDocument, 'type' | 'consecutive'>) {
-    const kind = document.type === 'RETURN' ? 'devolucion' : document.type === 'PROVIDER_RECEIPT' ? 'recepcion-proveedor' : 'remision';
+  fileName(
+    document: Pick<SharedDocument, 'type' | 'consecutive' | 'transfer'>,
+  ) {
+    const kind = document.transfer
+      ? document.transfer.mode === 'CORRECTION'
+        ? 'rectificacion-obra'
+        : document.transfer.phase === 'DEPARTURE'
+          ? 'salida-traslado'
+          : 'llegada-traslado'
+      : document.type === 'RETURN'
+        ? 'devolucion'
+        : document.type === 'PROVIDER_RECEIPT'
+          ? 'recepcion-proveedor'
+          : 'remision';
     const number =
       document.consecutive?.replace(/[^a-zA-Z0-9_-]/g, '-') || 'documento';
     return `${kind}-${number}.pdf`;
   }
 
   private documentTitle(
-    document: Pick<SharedDocument, 'type' | 'consecutive'>,
+    document: Pick<SharedDocument, 'type' | 'consecutive' | 'transfer'>,
   ) {
-    const kind = document.type === 'RETURN' ? 'Devolución' : document.type === 'PROVIDER_RECEIPT' ? 'Recepción de proveedor' : 'Remisión';
+    const kind = document.transfer
+      ? document.transfer.mode === 'CORRECTION'
+        ? 'Rectificación de obra'
+        : document.transfer.phase === 'DEPARTURE'
+          ? 'Salida de traslado'
+          : 'Llegada de traslado'
+      : document.type === 'RETURN'
+        ? 'Devolución'
+        : document.type === 'PROVIDER_RECEIPT'
+          ? 'Recepción de proveedor'
+          : 'Remisión';
     return `${kind} ${document.consecutive ?? ''}`.trim();
   }
 
