@@ -213,6 +213,7 @@ export default function WorksiteTransferDialog({
                             : "Entrega"}{" "}
                           {lot.deliveredOn} · Disponible {lot.quantity}
                         </Text>
+                        {lot.openingReviewRequired?<Text size="xs">Lote del saldo inicial: {lot.sourceLedgerId}</Text>:null}
                         {lot.issue ? (
                           <Text size="xs" c="orange">
                             {lot.issue}
@@ -418,7 +419,7 @@ export default function WorksiteTransferDialog({
                     <Text size="sm">
                       {item.openingOriginReview ? (
                         <span>
-                          Saldo inicial: carga{" "}
+                          Saldo inicial (lote {item.sourceLedgerId}): carga{" "}
                           {item.openingOriginReview.importedAt.slice(0, 10)};
                           entrega confirmada{" "}
                           {item.openingOriginReview.originalDeliveredOn}; cobro

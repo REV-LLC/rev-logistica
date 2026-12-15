@@ -566,7 +566,7 @@ export class WorksiteTransferPlanner {
               : nextTransferDay(day);
         await tx.documentItem.create({
           data: {
-            conditionNote: `${openingReview ? `SALDO INICIAL REVISADO. Carga ${inventoryBusinessDay(lot.row.effectiveAt)} (no acredita entrega). Entrega confirmada ${openingReview.originalDeliveredOn}; cobro ${openingReview.billingStartsOn}; obra correcta ${destination.worksite.name}. ` : ''}Propietario: ${lot.row.ownerWarehouse.name}. Documento de origen: ${lot.row.document!.consecutive}. Entrega original: ${inventoryBusinessDay(lot.row.effectiveAt)}.`,
+            conditionNote: `${openingReview ? `SALDO INICIAL REVISADO. Lote ${lot.row.id}. Carga ${inventoryBusinessDay(lot.row.effectiveAt)} (no acredita entrega). Entrega confirmada ${openingReview.originalDeliveredOn}; cobro ${openingReview.billingStartsOn}; obra correcta ${destination.worksite.name}. ` : ''}Propietario: ${lot.row.ownerWarehouse.name}. Documento de origen: ${lot.row.document!.consecutive}. ${openingReview?'Fecha de carga':'Entrega original'}: ${inventoryBusinessDay(lot.row.effectiveAt)}.`,
             id: outItem,
             documentId: outDoc,
             assetId: lot.row.assetId,
@@ -732,7 +732,7 @@ export class WorksiteTransferPlanner {
           : new Date(nextTransferDay(inventoryBusinessDay(arrival)));
         await tx.documentItem.create({
           data: {
-            conditionNote: `${line.openingOriginReview ? `Origen revisado por ${(line.openingOriginReview as any).actorLabel}; entrega confirmada ${(line.openingOriginReview as any).originalDeliveredOn}; carga ${(line.openingOriginReview as any).importedAt}. ` : ''}Propietario: ${(line.sourceMetadata as any).owner}. Documento de origen: ${(line.sourceMetadata as any).originalDocument}. Inicio de cobro: ${starts.toISOString().slice(0, 10)}.`,
+            conditionNote: `${line.openingOriginReview ? `Lote ${(line.openingOriginReview as any).sourceLedgerId}. Origen revisado por ${(line.openingOriginReview as any).actorLabel}; entrega confirmada ${(line.openingOriginReview as any).originalDeliveredOn}; carga ${(line.openingOriginReview as any).importedAt}. ` : ''}Propietario: ${(line.sourceMetadata as any).owner}. Documento de origen: ${(line.sourceMetadata as any).originalDocument}. Inicio de cobro: ${starts.toISOString().slice(0, 10)}.`,
             id: itemId,
             documentId: inDoc,
             assetId: line.assetId,
