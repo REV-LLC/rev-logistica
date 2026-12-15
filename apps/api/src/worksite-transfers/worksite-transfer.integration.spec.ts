@@ -754,7 +754,7 @@ qa('worksite transfers PostgreSQL domain integration', () => {
     await db.documentItem.deleteMany({ where: { documentId: f.document.id } });
     await db.document.update({
       where: { id: f.document.id },
-      data: { type: 'CUTOVER', consecutive: `CUTOVER-QA-${f.tag}` },
+      data: { type: 'CUTOVER', customerWorksiteId:null, consecutive: `CUTOVER-QA-${f.tag}` },
     });
     await db.stockLedger.update({
       where: { id: f.ledger.id },
