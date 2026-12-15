@@ -1,3 +1,5 @@
+import { InventoryService } from '../inventory/inventory.service';
+import { AssetsService } from '../assets/assets.service';
 import { Prisma } from '@prisma/client';
 import { calculateAnnex } from '../annexes/annex-engine';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -86,23 +88,21 @@ qa('worksite transfers PostgreSQL domain integration', () => {
       false,
       new Date('2026-09-08T13:37:00Z'),
     );
-    jest
-      .spyOn(pdf, 'stageTransfer')
-      .mockImplementation(async (d, c, a) => ({
-        documentId: d.id,
-        entityId: d.id,
-        entityType: 'DOCUMENT',
-        fileType: 'GENERATED_DOCUMENT_PDF',
-        category: 'GENERATED_DOCUMENT_PDF_V3',
-        displayName: 'QA.pdf',
-        originalName: 'QA.pdf',
-        objectKey: `document/${d.id}/worksite-transfers/${c}.pdf`,
-        storageKey: `https://qa.invalid/${c}/${d.id}.pdf`,
-        storageProvider: 'R2',
-        mimeType: 'application/pdf',
-        sizeBytes: 123,
-        createdBy: a,
-      }));
+    jest.spyOn(pdf, 'stageTransfer').mockImplementation(async (d, c, a) => ({
+      documentId: d.id,
+      entityId: d.id,
+      entityType: 'DOCUMENT',
+      fileType: 'GENERATED_DOCUMENT_PDF',
+      category: 'GENERATED_DOCUMENT_PDF_V3',
+      displayName: 'QA.pdf',
+      originalName: 'QA.pdf',
+      objectKey: `document/${d.id}/worksite-transfers/${c}.pdf`,
+      storageKey: `https://qa.invalid/${c}/${d.id}.pdf`,
+      storageProvider: 'R2',
+      mimeType: 'application/pdf',
+      sizeBytes: 123,
+      createdBy: a,
+    }));
   });
   afterEach(async () => {
     jest.restoreAllMocks();
@@ -567,5 +567,76 @@ qa('worksite transfers PostgreSQL domain integration', () => {
     );
     const minimum = dest.result.lines.find((l) => l.key.includes(':minimum:'));
     expect(minimum?.billableUnits).toBe('2');
+  });
+  it('keeps own serialized catalogue and asset card consistent during transit and arrival', async () => {
+    await f.cleanup();
+    f = await createCorrectionFlowFixture(
+      db,
+      true,
+      new Date('2026-09-08T13:37:00Z'),
+    );
+    await db.documentItem.update({
+      where: { id: f.item.id },
+      data: { commercialSnapshot: Prisma.DbNull },
+    });
+    const opening = await db.document.create({
+      data: {
+        type: 'ADJUSTMENT',
+        status: 'CONFIRMED',
+        createdBy: f.actor.id,
+        docDate: new Date('2026-09-01T13:00:00Z'),
+        ledger: {
+          create: {
+            assetId: f.assets[0].id,
+            quantity: 1,
+            warehouseId: f.warehouse.id,
+            ownerWarehouseId: f.warehouse.id,
+            movementType: 'ADJUST',
+            effectiveAt: new Date('2026-09-01T13:00:00Z'),
+            isOpeningBalance: true,
+            createdBy: f.actor.id,
+          },
+        },
+      },
+    });
+    f.extraDocuments.push(opening.id);
+    const inventory = new InventoryService(db, {
+      get: async () => undefined,
+      set: async () => undefined,
+      del: async () => undefined,
+    } as never);
+    const assets = new AssetsService(db, {} as never);
+    const request = req('PHYSICAL', null);
+    request.items[0].quantity = '1';
+    const p = await service.preview(request, f.actor.id);
+    await confirm(p);
+    const inTransit = (
+      await inventory.getOwnerAssetCatalog(f.warehouse.id)
+    ).serial.find((a) => a.assetId === f.assets[0].id)!;
+    expect(inTransit.status).toBe('TRANSIT');
+    expect(inTransit.isAvailableInOwnerWarehouse).toBe(false);
+    expect(inTransit.balance?.isConsistent).toBe(true);
+    expect((await assets.getAssetLocation(f.assets[0].id)).locationType).toBe(
+      'IN_TRANSIT',
+    );
+    const receipt = await service.preview(
+      {
+        requestId: randomUUID(),
+        arrivedAt: '2026-09-12T17:00:00Z',
+        reason: 'Llegada validada para lectura compartida',
+      },
+      f.actor.id,
+      p.transferId,
+    );
+    await confirm(receipt);
+    const arrived = (
+      await inventory.getOwnerAssetCatalog(f.warehouse.id)
+    ).serial.find((a) => a.assetId === f.assets[0].id)!;
+    expect(arrived.status).toBe('OUT');
+    expect(arrived.location.id).toBe(f.sites[1].id);
+    expect(arrived.isAvailableInOwnerWarehouse).toBe(false);
+    expect((await assets.getAssetLocation(f.assets[0].id)).locationType).toBe(
+      'CUSTOMER_WORKSITE',
+    );
   });
 });

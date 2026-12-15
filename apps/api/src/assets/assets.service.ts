@@ -777,6 +777,7 @@ export class AssetsService {
       where: { assetId },
       orderBy: [{ isOpeningBalance: 'asc' }, { effectiveAt: 'desc' }, { appendOrder: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'desc' }],
       select: {
+        worksiteTransferId: true,
         id: true,
         appendOrder: true,
         assetId: true,

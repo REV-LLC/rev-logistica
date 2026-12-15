@@ -37,7 +37,14 @@ export function serializedBalanceConsistency(
     : latest?.customerWorksiteId
       && (latest.movementType === MovementType.ON_SITE || latest.movementType === MovementType.OUT)
       ? 'WORKSITE' : null;
-  const isConsistent = Boolean(position && latestType === position.type
+  // A tagged worksite departure removes physical custody from its origin without
+  // creating warehouse stock. Its unit is reserved by the transfer aggregate.
+  const inWorksiteTransit = Boolean(latest?.worksiteTransferId
+    && latest.movementType === MovementType.TRANSIT && Number(latest.quantity) === 1
+    && latest.refDocumentType === 'RETURN' && latest.customerWorksiteId
+    && !latest.warehouseId && latest.ownerWarehouseId === ownerWarehouseId
+    && positions.length === 0);
+  const isConsistent = inWorksiteTransit || Boolean(position && latestType === position.type
     && position.id === (latestType === 'WAREHOUSE' ? latest?.warehouseId : latest?.customerWorksiteId));
   return {
     warehouseQuantity: warehouses.get(ownerWarehouseId) ?? 0,

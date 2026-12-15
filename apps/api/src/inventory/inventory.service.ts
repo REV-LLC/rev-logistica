@@ -1777,6 +1777,7 @@ export class InventoryService {
     }
 
     const catalogMovementSelect = {
+      worksiteTransferId: true,
       id: true,
       appendOrder: true,
       assetId: true,
@@ -2162,6 +2163,7 @@ export class InventoryService {
         where: { assetId: { in: assetIds } },
         orderBy: [{ isOpeningBalance: 'asc' }, { effectiveAt: 'desc' }, { appendOrder: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'desc' }],
         select: {
+          worksiteTransferId: true,
           id: true,
           appendOrder: true,
           assetId: true,
