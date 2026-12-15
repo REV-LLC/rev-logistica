@@ -1,3 +1,4 @@
+import { CorrectionAnnexesService } from './correction-annexes.service';
 import { MailModule } from '../mail/mail.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { IdempotencyService } from '../common/idempotency.service';
@@ -15,7 +16,9 @@ import { AnnexesService } from './annexes.service';
 @Module({
   imports: [AuthModule, PrismaModule, MailModule, NotificationsModule, InventoryModule],
   controllers: [AnnexesController, AnnexBillingController],
+  exports: [CorrectionAnnexesService, AnnexSourceService],
   providers: [
+    CorrectionAnnexesService,
     AnnexesService,
     AnnexBillingOverviewService,
     AnnexBillingRemindersService,
