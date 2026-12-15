@@ -251,7 +251,7 @@ export default function WorksiteTransferDialog({
                                     field
                                   ] ?? ""
                                 }
-                                max={lot.deliveredOn}
+                                max={field==="originalDeliveredOn"?lot.deliveredOn:undefined}
                                 onChange={(e) => {
                                   const value = e.currentTarget.value;
                                   if (flow.invalidate())

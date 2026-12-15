@@ -132,10 +132,10 @@ export class WorksiteTransferPlanner {
             review.originalDeliveredOn >
               inventoryBusinessDay(lot.row.effectiveAt) ||
             review.billingStartsOn < review.originalDeliveredOn ||
-            review.billingStartsOn > inventoryBusinessDay(lot.row.effectiveAt)
+            review.billingStartsOn > inventoryBusinessDay(new Date())
           )
             throw new BadRequestException(
-              'La entrega confirmada debe ser anterior o igual al corte; el inicio de cobro debe estar entre la entrega y el corte.',
+              'La entrega confirmada debe ser anterior o igual al corte; el inicio de cobro debe ser igual o posterior a la entrega y no puede ser futuro.',
             );
           if (
             await tx.documentItem.count({
