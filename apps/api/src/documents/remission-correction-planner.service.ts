@@ -5,7 +5,10 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { documentCommercialSnapshots } from '../commercial-profiles/commercial-history';
-import { inventoryBusinessDay } from '../inventory/business-date-ledger-order';
+import {
+  inventoryBusinessDay,
+  inventoryEffectiveLowerBound,
+} from '../inventory/business-date-ledger-order';
 import { lockBulkStock } from '../inventory/bulk-stock-lock';
 import { resolveLatestSerializedMovements } from '../inventory/serialized-ledger-location';
 import { CorrectionAnnexesService } from '../annexes/correction-annexes.service';
@@ -398,29 +401,35 @@ export class RemissionCorrectionPlanner {
           );
       }
     }
-    // FIFO returns without a stable source cannot safely be reassigned to a different worksite.
+    // A legacy item can aggregate several owners. The ledger, not the first
+    // item/owner match, defines every origin that would be reassigned.
     if (siteChanged) {
-      for (const item of doc.items.filter(
-        (item) => item.skuId && !item.assetId,
-      )) {
-        const original = doc.ledger.find(
-          (row) =>
-            row.skuId === item.skuId &&
-            (!item.condition || row.ownerWarehouseId === item.condition),
-        );
-        if (!original) {
-          preview.blockers.push(
-            `${item.sku?.name}: no tiene salida original identificable.`,
-          );
-          continue;
-        }
+      const origins = new Map<string, Document['ledger'][number]>();
+      for (const row of doc.ledger.filter((row) => row.skuId && !row.assetId)) {
+        const key = `${row.skuId}:${row.ownerWarehouseId}`;
+        if (!origins.has(key)) origins.set(key, row);
+      }
+      for (const original of origins.values()) {
         const consumption = await tx.stockLedger.findFirst({
           where: {
-            customerWorksiteId: doc.customerWorksiteId,
-            skuId: item.skuId,
+            OR: [
+              { customerWorksiteId: doc.customerWorksiteId },
+              {
+                customerWorksiteId: null,
+                document: {
+                  type: 'RETURN',
+                  customerWorksiteId: doc.customerWorksiteId,
+                },
+              },
+            ],
+            skuId: original.skuId,
             ownerWarehouseId: original.ownerWarehouseId,
             refDocumentId: { not: documentId },
-            effectiveAt: { gte: original.effectiveAt },
+            // Date-only legacy returns can precede the delivery's precise hour
+            // within that civil day. Do not infer that they are independent.
+            effectiveAt: {
+              gte: inventoryEffectiveLowerBound(original.effectiveAt, 'DAY'),
+            },
             movementType: { in: ['IN', 'TRANSIT', 'LOSS', 'ADJUST'] },
           },
           orderBy: { effectiveAt: 'asc' },
@@ -428,7 +437,7 @@ export class RemissionCorrectionPlanner {
         });
         if (consumption)
           preview.blockers.push(
-            `${item.sku?.name} tiene devolución, pérdida o ajuste posterior en ${consumption.document?.consecutive ?? consumption.refDocumentId ?? consumption.id}; su asignación FIFO debe conciliarse antes del cambio de obra.`,
+            `${doc.items.find((item) => item.skuId === original.skuId)?.sku?.name ?? 'Material'} tiene devolución, pérdida o ajuste desde el día de entrega en ${consumption.document?.consecutive ?? consumption.refDocumentId ?? consumption.id}; su asignación FIFO debe conciliarse antes del cambio de obra.`,
           );
       }
     }
@@ -673,6 +682,18 @@ export class RemissionCorrectionPlanner {
       preview.blockers.push(
         'Existen movimientos de inventario ajenos a los renglones actuales de la remisión.',
       );
+    for (const item of doc.items.filter((item) => item.assetId)) {
+      const rows = doc.ledger.filter((row) => row.assetId === item.assetId);
+      if (
+        rows.length !== 1 ||
+        !arrival(rows[0]).eq(1) ||
+        (item.quantity != null && !item.quantity.eq(1))
+      ) {
+        preview.blockers.push(
+          `${correctionAssetLabel(item.asset!)} no tiene una entrega original individual de una unidad. Concilia sus renglones y movimientos antes de corregir.`,
+        );
+      }
+    }
     const originalAssetCount = doc.items.filter((item) => item.assetId).length;
     if (
       new Set(doc.items.flatMap((item) => (item.assetId ? [item.assetId] : [])))

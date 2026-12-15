@@ -150,6 +150,7 @@ qa('historical remission corrections with real PostgreSQL', () => {
     const uppercase = new UppercaseBodyMiddleware();
     application.use(uppercase.use.bind(uppercase));
     await application.init();
+    await application.listen(0, '127.0.0.1');
   });
   beforeEach(() => {
     stage = jest
@@ -208,11 +209,15 @@ qa('historical remission corrections with real PostgreSQL', () => {
         },
       });
       f.extraUsers.push(user.id);
-      await request(application.getHttpServer())
+      const response = await request(application.getHttpServer())
         .post(`${url}/preview`)
         .set('Authorization', `Bearer ${token(user.id, role)}`)
-        .send(f.request())
-        .expect(expected);
+        .send(f.request());
+      expect({
+        role,
+        status: response.status,
+        body: response.body,
+      }).toMatchObject({ role, status: expected });
     }
     expect(previewCall).not.toHaveBeenCalled();
     const authorization = `Bearer ${token(f.actor.id, Role.OFFICE)}`;
@@ -900,6 +905,145 @@ qa('historical remission corrections with real PostgreSQL', () => {
     await expect(confirm(preview)).rejects.toMatchObject({ status: 409 });
     expect(await f.state()).toEqual(before);
   });
+
+  it.each(['ITEM_QUANTITY', 'LEDGER_QUANTITY', 'DUPLICATE_POSTING'])(
+    'blocks inconsistent original serialized quantities/identity (%s)',
+    async (variant) => {
+      const f = await create(true);
+      if (variant === 'ITEM_QUANTITY')
+        await prisma.documentItem.update({
+          where: { id: f.item.id },
+          data: { quantity: 2 },
+        });
+      else if (variant === 'LEDGER_QUANTITY')
+        await prisma.stockLedger.update({
+          where: { id: f.ledger.id },
+          data: { quantity: -2 },
+        });
+      else {
+        await prisma.documentItem.create({
+          data: {
+            documentId: f.document.id,
+            assetId: f.assets[1].id,
+            quantity: 1,
+            condition: f.warehouse.id,
+          },
+        });
+        await prisma.stockLedger.create({
+          data: {
+            refDocumentId: f.document.id,
+            refDocumentType: 'REMISSION',
+            assetId: f.assets[0].id,
+            quantity: -1,
+            movementType: 'OUT',
+            ownerWarehouseId: f.warehouse.id,
+            warehouseId: f.warehouse.id,
+            customerWorksiteId: f.sites[0].id,
+            effectiveAt: f.originalAt,
+            createdBy: f.actor.id,
+          },
+        });
+      }
+      const before = await f.state();
+      const preview = await service.preview(
+        f.document.id,
+        f.request(),
+        f.actor.id,
+      );
+      expect(preview.status).toBe('BLOCKED');
+      expect((preview.preview as any).blockers.join(' ')).toContain(
+        'entrega original individual',
+      );
+      expect(await f.state()).toEqual(before);
+      expect(stage).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['LATER', 'SAME_DAY', 'LEGACY_TRACE'])(
+    'checks every original bulk owner when a legacy item has no explicit owner (%s)',
+    async (variant) => {
+      const f = await create();
+      const returnedAt = new Date(
+        variant === 'SAME_DAY'
+          ? '2026-09-08T05:00:00Z'
+          : '2026-09-12T13:37:00Z',
+      );
+      const second = await prisma.warehouse.create({
+        data: {
+          name: `QA second owner ${f.tag}`,
+          type: 'OWN',
+          ownerCompanyId: f.owner.id,
+        },
+      });
+      try {
+        await prisma.documentItem.update({
+          where: { id: f.item.id },
+          data: { condition: null },
+        });
+        await prisma.stockLedger.update({
+          where: { id: f.ledger.id },
+          data: { quantity: -14 },
+        });
+        await prisma.stockLedger.create({
+          data: {
+            refDocumentId: f.document.id,
+            refDocumentType: 'REMISSION',
+            skuId: f.skus[0].id,
+            quantity: -14,
+            movementType: 'OUT',
+            ownerWarehouseId: second.id,
+            warehouseId: second.id,
+            customerWorksiteId: f.sites[0].id,
+            effectiveAt: f.originalAt,
+            createdAt: f.originalAt,
+            createdBy: f.actor.id,
+          },
+        });
+        const returned = await prisma.document.create({
+          data: {
+            type: 'RETURN',
+            status: 'CONFIRMED',
+            createdBy: f.actor.id,
+            docDate: returnedAt,
+            consecutive: `QA-SECOND-OWNER-${f.tag}`,
+            customerWorksiteId: f.sites[0].id,
+          },
+        });
+        f.extraDocuments.push(returned.id);
+        await prisma.stockLedger.create({
+          data: {
+            refDocumentId: returned.id,
+            skuId: f.skus[0].id,
+            quantity: 7,
+            movementType: 'IN',
+            ownerWarehouseId: second.id,
+            warehouseId: second.id,
+            customerWorksiteId:
+              variant === 'LEGACY_TRACE' ? null : f.sites[0].id,
+            effectiveAt: returnedAt,
+            createdBy: f.actor.id,
+          },
+        });
+        const before = await f.state();
+        const preview = await service.preview(
+          f.document.id,
+          f.request(),
+          f.actor.id,
+        );
+        expect(preview.status).toBe('BLOCKED');
+        expect((preview.preview as any).blockers.join(' ')).toContain(
+          returned.consecutive,
+        );
+        expect(await f.state()).toEqual(before);
+        expect(stage).not.toHaveBeenCalled();
+      } finally {
+        await prisma.stockLedger.deleteMany({
+          where: { ownerWarehouseId: second.id },
+        });
+        await prisma.warehouse.delete({ where: { id: second.id } });
+      }
+    },
+  );
 
   it('blocks FIFO bulk returns without stable item links and stale proposals after a return arrives', async () => {
     const f = await create();
