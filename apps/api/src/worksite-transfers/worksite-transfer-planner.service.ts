@@ -689,6 +689,17 @@ export class WorksiteTransferPlanner {
     // Validate physical histories after writing, before committing any document.
     for (const siteId of sites) {
       const replay = await loadTransferSources(tx, siteId);
+      if (arrival && siteId === destination.id)
+        for (const line of lines) {
+          const arrivedLot = replay.lots.find(
+            (lot) => lot.row.id === transferUuid(line.id, 'in-ledger'),
+          );
+          if (!arrivedLot || !arrivedLot.remaining.eq(line.quantity))
+            throw new BadRequestException(
+              'La obra destino tiene devoluciones anteriores que consumirían el lote trasladado sin un vínculo documental único. Revisa esas devoluciones antes de registrar una llegada retroactiva.',
+            );
+        }
+
       const identities = new Set([
         ...selected.map(
           ({ lot }) =>

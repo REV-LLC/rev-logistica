@@ -639,4 +639,77 @@ qa('worksite transfers PostgreSQL domain integration', () => {
       'CUSTOMER_WORKSITE',
     );
   });
+  it('blocks a historical arrival that would silently consume an unrelated legacy return in destination', async () => {
+    const delivery = await db.document.create({
+      data: {
+        type: 'REMISSION',
+        status: 'CONFIRMED',
+        createdBy: f.actor.id,
+        customerWorksiteId: f.sites[1].id,
+        docDate: new Date('2026-09-10T13:00:00Z'),
+        items: {
+          create: {
+            skuId: f.skus[0].id,
+            quantity: 5,
+            condition: f.warehouse.id,
+          },
+        },
+        ledger: {
+          create: {
+            skuId: f.skus[0].id,
+            quantity: -5,
+            movementType: 'OUT',
+            warehouseId: f.warehouse.id,
+            ownerWarehouseId: f.warehouse.id,
+            customerWorksiteId: f.sites[1].id,
+            effectiveAt: new Date('2026-09-10T13:00:00Z'),
+            createdBy: f.actor.id,
+            refDocumentType: 'REMISSION',
+          },
+        },
+      },
+    });
+    f.extraDocuments.push(delivery.id);
+    const returned = await db.document.create({
+      data: {
+        type: 'RETURN',
+        status: 'CONFIRMED',
+        createdBy: f.actor.id,
+        customerWorksiteId: f.sites[1].id,
+        docDate: new Date('2026-09-12T13:00:00Z'),
+        items: {
+          create: {
+            skuId: f.skus[0].id,
+            quantity: 1,
+            condition: f.warehouse.id,
+          },
+        },
+        ledger: {
+          create: {
+            skuId: f.skus[0].id,
+            quantity: 1,
+            movementType: 'IN',
+            warehouseId: f.warehouse.id,
+            ownerWarehouseId: f.warehouse.id,
+            customerWorksiteId: f.sites[1].id,
+            effectiveAt: new Date('2026-09-12T13:00:00Z'),
+            createdBy: f.actor.id,
+            refDocumentType: 'RETURN',
+          },
+        },
+      },
+    });
+    f.extraDocuments.push(returned.id);
+    await expect(
+      service.preview(req('CORRECTION'), f.actor.id),
+    ).rejects.toThrow('devoluciones anteriores');
+    expect(
+      await db.stockLedger.count({
+        where: {
+          customerWorksiteId: f.sites[1].id,
+          worksiteTransferId: { not: null },
+        },
+      }),
+    ).toBe(0);
+  });
 });
