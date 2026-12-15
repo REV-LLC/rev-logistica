@@ -2,6 +2,7 @@
 
 import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import dynamic from 'next/dynamic';
+import {downloadWorksiteTransferPdf} from '@/components/worksites/worksite-transfer-pdf';
 import { canCorrectRemission } from '@/components/transport/remission-correction';
 import { downloadRemissionCorrectionPdf } from '@/components/transport/remission-correction-pdf';
 
@@ -66,6 +67,7 @@ const PRINT_LINES_PER_PAGE = 20;
 
 type DocumentDetail = {
   performedByEmployeeName?: string | null;
+  worksiteTransfer?:{id:string;code:string;mode:string;status:string;originSiteId:string;destinationSiteId:string;pdfFileId:string|null}|null;
   correctionVersion?: number;
   historicalCorrectionsEnabled?: boolean;
   correction?: { id: string; reason: string; actorLabel: string; confirmedAt: string | null; appliedAt: string; pdf: { fileId: string; archivedFileIds: string[] } } | null;
@@ -694,6 +696,10 @@ export default function DocumentDetailPage() {
   }, []);
 
   const exportPdf = async (audience: 'internal' | 'customer') => {
+    if(document?.worksiteTransfer){
+      if(correctionPdfActive.current)return;correctionPdfActive.current=true;setCorrectionPdfLoading(true);setError(null);
+      try{await downloadWorksiteTransferPdf(document.worksiteTransfer.pdfFileId??undefined,document.consecutive??document.worksiteTransfer.code);}catch(cause){setError(cause instanceof Error?cause.message:'No se pudo descargar el PDF oficial del traslado');}finally{correctionPdfActive.current=false;setCorrectionPdfLoading(false);}return;
+    }
     if (document?.correctionVersion) {
       if (correctionPdfActive.current) return;
       correctionPdfActive.current = true; setCorrectionPdfLoading(true); setError(null);
@@ -1449,6 +1455,7 @@ export default function DocumentDetailPage() {
                   </Button>
                 </>
               ) : null}
+              {document?.worksiteTransfer?<Alert color="blue" title={document.worksiteTransfer.code}><Text size="sm">Documento de {document.worksiteTransfer.mode==='CORRECTION'?'rectificación histórica de obra':'traslado entre obras'}. Consulta el historial en la obra para registrar su llegada y revisar sus fechas de cobro. Su exportación usa el PDF oficial.</Text></Alert>:null}
               {canDecide && document?.status === 'CONFIRMED' ? (
                 <Button
                   variant="light"

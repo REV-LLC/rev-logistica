@@ -22,6 +22,8 @@ type Source = Pick<
   compositionParent?: { id: string } | null;
 };
 export type BulkReturnHistory = {
+  worksiteTransferOutbound?: { sourceLedgerId: string } | null;
+  worksiteTransferInbound?: { inboundItemId: string | null } | null;
   id: string;
   skuId: string | null;
   sku?: { name: string } | null;
@@ -85,12 +87,18 @@ export function planBulkReturnAllocation(
       sourceId?: string | null,
       current = false,
       future = false,
+      sourceLedgerId?: string,
     ) => {
       const portions: Portion[] = [];
       let remaining = amount;
       for (const lot of lots.get(group) ?? []) {
         if (remaining.isZero()) break;
         if (sourceId && lot.source?.id !== sourceId) continue;
+        if (
+          sourceLedgerId &&
+          !lot.reservationKey.startsWith(`${sourceLedgerId}:`)
+        )
+          continue;
         const available = current
           ? lot.quantity.minus(reserved.get(lot.reservationKey) ?? 0)
           : lot.quantity;
@@ -158,6 +166,8 @@ export function planBulkReturnAllocation(
       const lines =
         movement.document?.items.filter(
           (line) =>
+            (!movement.worksiteTransferInbound?.inboundItemId ||
+              line.id === movement.worksiteTransferInbound.inboundItemId) &&
             isBulk(line) &&
             line.skuId === movement.skuId &&
             line.condition === movement.ownerWarehouseId,
@@ -217,6 +227,17 @@ export function planBulkReturnAllocation(
         // Linked returns reserve their actual lot; old unlinked returns consume FIFO.
         // Multiple ledger rows for one document consume its lines only once.
         let remainder = amount;
+        if (movement.worksiteTransferOutbound) {
+          consume(
+            group,
+            remainder,
+            null,
+            false,
+            movement.effectiveAt > at,
+            movement.worksiteTransferOutbound.sourceLedgerId,
+          );
+          continue;
+        }
         for (const line of movement.document?.type === 'RETURN' ? lines : []) {
           const usedKey = `returned:${line.id}`;
           const used = arrived.get(usedKey) ?? new Prisma.Decimal(0);
@@ -316,6 +337,8 @@ export async function allocateBulkReturnItems(
       movementType: true,
       quantity: true,
       effectiveAt: true,
+      worksiteTransferOutbound: { select: { sourceLedgerId: true } },
+      worksiteTransferInbound: { select: { inboundItemId: true } },
       reversedByDocumentId: true,
       document: {
         select: {

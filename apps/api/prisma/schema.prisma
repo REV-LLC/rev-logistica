@@ -448,6 +448,10 @@ enum InventorySnapshotDestinationType {
 }
 
 model User {
+  createdWorksiteTransfers WorksiteTransfer[] @relation("TransferCreator")
+  receivedWorksiteTransfers WorksiteTransfer[] @relation("TransferReceiver")
+  worksiteTransferCommands WorksiteTransferCommand[]
+
   documentCorrections DocumentCorrection[]
   loanDescriptionRevisions EmployeeLoanDescriptionRevision[]
   implementCommercialOriginReviews ImplementCommercialOriginReview[]
@@ -607,6 +611,9 @@ model Worksite {
 }
 
 model CustomerWorksite {
+  transfersFrom WorksiteTransfer[] @relation("TransferOrigin")
+  transfersTo WorksiteTransfer[] @relation("TransferDestination")
+
   correctionVersion Int @default(0)
   whatsappContactChats WhatsappCustomerChat[] @relation("WhatsappChatWorksite")
   whatsappCustomerRequests WhatsappCustomerRequest[] @relation("WhatsappRequestWorksite")
@@ -635,6 +642,8 @@ model CustomerWorksite {
 }
 
 model Warehouse {
+  worksiteTransferLines WorksiteTransferLine[]
+
   documentItemSources DocumentItem[] @relation("DocumentItemSourceWarehouse")
   id             String        @id @default(uuid())
   name           String
@@ -747,6 +756,8 @@ model AssetSubfamily {
 }
 
 model Sku {
+  worksiteTransferLines WorksiteTransferLine[]
+
   priceChanges SkuPriceChange[]
   implementBridges     ImplementIdentityBridge[]
   id                   String     @id @default(uuid())
@@ -862,6 +873,8 @@ model RetiredMotorConfiguration {
 }
 
 model Asset {
+  worksiteTransferLines WorksiteTransferLine[]
+
   whatsappReports WhatsappReport[]
   implementBridge    ImplementIdentityBridge?
   activityNotes EmployeeActivityNote[]
@@ -1145,6 +1158,9 @@ model Task {
 }
 
 model Document {
+  worksiteTransferDeparture WorksiteTransfer? @relation("TransferDeparture")
+  worksiteTransferArrival WorksiteTransfer? @relation("TransferArrival")
+
   correctionVersion Int @default(0)
   corrections DocumentCorrection[]
   accessoryMovements            AccessoryMovement[]
@@ -1297,6 +1313,11 @@ model DocumentMessageDelivery {
 }
 
 model DocumentItem {
+  continuesRental Boolean @default(false)
+  worksiteTransferSources WorksiteTransferLine[] @relation("TransferSourceItem")
+  worksiteTransferOutbound WorksiteTransferLine? @relation("TransferOutboundItem")
+  worksiteTransferInbound WorksiteTransferLine? @relation("TransferInboundItem")
+
   id         String @id @default(uuid())
   documentId String
 
@@ -1368,6 +1389,13 @@ model DocumentItem {
 }
 
 model StockLedger {
+  @@index([worksiteTransferId])
+  worksiteTransferId String?
+  worksiteTransfer WorksiteTransfer? @relation(fields:[worksiteTransferId],references:[id],onDelete:Restrict)
+  worksiteTransferSources WorksiteTransferLine[] @relation("TransferSourceLedger")
+  worksiteTransferOutbound WorksiteTransferLine? @relation("TransferOutboundLedger")
+  worksiteTransferInbound WorksiteTransferLine? @relation("TransferInboundLedger")
+
   inventoryLoss WorksiteInventoryLoss?
   implementBridge ImplementIdentityBridge?
   id String @id @default(uuid())
@@ -2469,4 +2497,99 @@ model DocumentCorrection {
 model InventoryCorrectionEpoch {
   id String @id
   version Int @default(0)
+}
+
+model WorksiteTransfer {
+  id String @id @default(uuid())
+  number Int @unique @default(autoincrement())
+  mode String
+  status String @default("DRAFT")
+  originSiteId String
+  destinationSiteId String
+  reason String @db.VarChar(2000)
+  createdBy String
+  actorLabel String
+  createdAt DateTime @default(now())
+  departedAt DateTime?
+  arrivedAt DateTime?
+  receivedBy String?
+  receivedAt DateTime?
+  outboundDocumentId String? @unique
+  inboundDocumentId String? @unique
+  originSite CustomerWorksite @relation("TransferOrigin", fields:[originSiteId], references:[id], onDelete:Restrict)
+  destinationSite CustomerWorksite @relation("TransferDestination", fields:[destinationSiteId], references:[id], onDelete:Restrict)
+  creator User @relation("TransferCreator", fields:[createdBy], references:[id], onDelete:Restrict)
+  receiver User? @relation("TransferReceiver", fields:[receivedBy], references:[id], onDelete:Restrict)
+  outboundDocument Document? @relation("TransferDeparture", fields:[outboundDocumentId], references:[id], onDelete:Restrict)
+  inboundDocument Document? @relation("TransferArrival", fields:[inboundDocumentId], references:[id], onDelete:Restrict)
+  lines WorksiteTransferLine[]
+  commands WorksiteTransferCommand[]
+  ledger StockLedger[]
+  @@index([originSiteId,status,createdAt])
+  @@index([destinationSiteId,status,createdAt])
+}
+
+model WorksiteTransferLine {
+  id String @id
+  transferId String
+  sourceLedgerId String
+  sourceDocumentItemId String?
+  skuId String?
+  assetId String?
+  ownerWarehouseId String
+  quantity Decimal @db.Decimal(20,6)
+  originalEffectiveAt DateTime
+  billingStartsOn DateTime @db.Date
+  minimumDays Int @default(0)
+  priorBillableDays Decimal @default(0) @db.Decimal(14,6)
+  commercialSnapshot Json?
+  pricingSnapshot Json
+  sourceRules Json
+  sourceMetadata Json
+  outboundItemId String @unique
+  inboundItemId String? @unique
+  outboundLedgerId String @unique
+  inboundLedgerId String? @unique
+  transfer WorksiteTransfer @relation(fields:[transferId],references:[id],onDelete:Restrict)
+  sourceLedger StockLedger @relation("TransferSourceLedger",fields:[sourceLedgerId],references:[id],onDelete:Restrict)
+  sourceItem DocumentItem? @relation("TransferSourceItem",fields:[sourceDocumentItemId],references:[id],onDelete:Restrict)
+  outboundItem DocumentItem @relation("TransferOutboundItem",fields:[outboundItemId],references:[id],onDelete:Restrict)
+  inboundItem DocumentItem? @relation("TransferInboundItem",fields:[inboundItemId],references:[id],onDelete:Restrict)
+  outboundLedger StockLedger @relation("TransferOutboundLedger",fields:[outboundLedgerId],references:[id],onDelete:Restrict)
+  inboundLedger StockLedger? @relation("TransferInboundLedger",fields:[inboundLedgerId],references:[id],onDelete:Restrict)
+  sku Sku? @relation(fields:[skuId],references:[id],onDelete:Restrict)
+  asset Asset? @relation(fields:[assetId],references:[id],onDelete:Restrict)
+  ownerWarehouse Warehouse @relation(fields:[ownerWarehouseId],references:[id],onDelete:Restrict)
+  @@unique([transferId,sourceLedgerId])
+  @@index([sourceLedgerId])
+  @@index([sourceDocumentItemId])
+  @@index([assetId])
+  @@index([skuId,ownerWarehouseId])
+}
+
+model WorksiteTransferCommand {
+  id String @id @default(uuid())
+  transferId String
+  phase String
+  createdBy String
+  actorLabel String
+  requestId String
+  reason String @db.VarChar(2000)
+  request Json
+  payloadHash String @db.VarChar(64)
+  fingerprint String @default("") @db.VarChar(64)
+  preview Json?
+  status String @default("PREPARING")
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  confirmedAt DateTime?
+  appliedAt DateTime?
+  stagedPdf Json?
+  result Json?
+  beforeState Json?
+  afterState Json?
+  transfer WorksiteTransfer @relation(fields:[transferId],references:[id],onDelete:Restrict)
+  creator User @relation(fields:[createdBy],references:[id],onDelete:Restrict)
+  @@unique([createdBy,requestId])
+  @@index([transferId,createdAt])
 }

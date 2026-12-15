@@ -72,6 +72,7 @@ function fixture() {
     ]),
   );
   const tx = {
+    worksiteTransfer: { findMany: jest.fn().mockResolvedValue([]) },
     $executeRaw: jest.fn().mockResolvedValue(0),
     $queryRaw: jest
       .fn()

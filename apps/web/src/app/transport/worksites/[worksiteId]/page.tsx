@@ -1,8 +1,16 @@
-'use client';
+"use client";
 
-import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from "react";
+import { downloadWorksiteTransferPdf } from "@/components/worksites/worksite-transfer-pdf";
+import WorksiteTransferDialog from "@/components/worksites/WorksiteTransferDialog";
+import { getCurrentUserRole } from "@/lib/auth";
+import {
+  transferSiteName,
+  type TransferContext,
+  type TransferHistory,
+} from "@/components/worksites/worksite-transfer";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
 import {
   ActionIcon,
   Alert,
@@ -15,8 +23,8 @@ import {
   SimpleGrid,
   Stack,
   Text,
-} from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+} from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -24,25 +32,27 @@ import {
   IconMapPin,
   IconRoute2,
   IconTruck,
-} from '@tabler/icons-react';
-import PageHeaderCard from '@/components/dashboard/PageHeaderCard';
-import StatCard from '@/components/dashboard/StatCard';
-import { api, ApiError } from '@/lib/api';
-import { annexBrowseUrl } from '@/lib/annex-url';
-import InventoryDisplay from '@/components/InventoryDisplay';
-import LedgerTable, { LedgerItem } from '@/components/LedgerTable';
-import WorksiteBalancePdfButton from '@/components/worksites/WorksiteBalancePdfButton';
-import WorksiteBalanceExcelButton from '@/components/worksites/WorksiteBalanceExcelButton';
+} from "@tabler/icons-react";
+import PageHeaderCard from "@/components/dashboard/PageHeaderCard";
+import StatCard from "@/components/dashboard/StatCard";
+import { api, ApiError } from "@/lib/api";
+import { annexBrowseUrl } from "@/lib/annex-url";
+import InventoryDisplay from "@/components/InventoryDisplay";
+import LedgerTable, { LedgerItem } from "@/components/LedgerTable";
+import WorksiteBalancePdfButton from "@/components/worksites/WorksiteBalancePdfButton";
+import WorksiteBalanceExcelButton from "@/components/worksites/WorksiteBalanceExcelButton";
 
 type WorksiteOption = {
   id: string;
   alias: string | null;
   active: boolean;
   customer: { id: string; name: string; active: boolean };
-  worksite: { id: string; name: string; address: string | null; active: boolean };
+  worksite: { id: string; name: string; address: string | null; active: boolean;
+  };
 };
 
 type InventoryResponse = {
+  worksiteTransfersEnabled?: boolean;
   customerWorksiteId: string;
   bulk: {
     skuId: string;
@@ -79,7 +89,13 @@ export default function ObraDetailPage() {
   const router = useRouter();
   const params = useParams<{ worksiteId: string }>();
   const worksiteId = params?.worksiteId;
-  const isMobile = useMediaQuery('(max-width: 768px)');
+  const isMobile = useMediaQuery("(max-width: 768px)");
+
+  const allowed = ["ADMIN", "OFFICE"].includes(getCurrentUserRole() ?? "");
+  const [transfers, setTransfers] = useState<TransferContext | null>(null);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [receiving, setReceiving] = useState<TransferHistory | null>(null);
+  const [transferError, setTransferError] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,15 +112,19 @@ export default function ObraDetailPage() {
       setError(null);
       try {
         const [worksitesData, inventoryData, ledgerData] = await Promise.all([
-          api<WorksiteOption[]>('/worksites', { method: 'GET' }),
-          api<InventoryResponse>(`/inventory/on-site/${worksiteId}`, { method: 'GET' }),
+          api<WorksiteOption[]>("/worksites", { method: "GET" }),
+          api<InventoryResponse>(`/inventory/on-site/${worksiteId}`, {
+            method: "GET",
+          }),
           api<LedgerResponse>(
             `/inventory/ledger?customerWorksiteId=${worksiteId}&take=20`,
-            { method: 'GET' },
+            { method: "GET" },
           ),
         ]);
         if (!mounted) return;
-        setWorksite(worksitesData.find((item) => item.id === worksiteId) ?? null);
+        setWorksite(
+          worksitesData.find((item) => item.id === worksiteId) ?? null,
+        );
         setInventory(inventoryData);
         setLedgerItems(ledgerData.items ?? []);
       } catch (err) {
@@ -114,7 +134,7 @@ export default function ObraDetailPage() {
         } else if (err instanceof Error) {
           setError(err.message);
         } else {
-          setError('Error loading worksite information');
+          setError("Error loading worksite information");
         }
       } finally {
         if (mounted) setLoading(false);
@@ -126,8 +146,34 @@ export default function ObraDetailPage() {
     };
   }, [worksiteId, inventoryRevision]);
 
+  useEffect(() => {
+    if (!worksiteId || !allowed || !inventory?.worksiteTransfersEnabled) return;
+    const controller = new AbortController();
+    setTransferError(null);
+    void api<TransferContext>(`/worksite-transfers/context/${worksiteId}`, {
+      signal: controller.signal,
+    })
+      .then((value) => {
+        if (!controller.signal.aborted) setTransfers(value);
+      })
+      .catch((cause) => {
+        if (!controller.signal.aborted)
+          setTransferError(
+            cause instanceof Error
+              ? cause.message
+              : "No se pudo cargar el historial de traslados",
+          );
+      });
+    return () => controller.abort();
+  }, [
+    worksiteId,
+    allowed,
+    inventory?.worksiteTransfersEnabled,
+    inventoryRevision,
+  ]);
+
   const pageTitle = useMemo(() => {
-    if (!worksite) return 'Obra';
+    if (!worksite) return "Obra";
     return `${worksite.customer.name} / ${worksite.worksite.name}`;
   }, [worksite]);
 
@@ -135,21 +181,37 @@ export default function ObraDetailPage() {
     const bulkItems = inventory?.bulk ?? [];
     const serialItems = inventory?.serial ?? [];
     const bulkUnits = bulkItems.reduce((sum, item) => sum + item.quantity, 0);
-    const serialUnits = serialItems.reduce((sum, item) => sum + item.quantity, 0);
-    const ownerEntries = new Map<string, { id: string; name: string; bulk: number; serial: number }>();
+    const serialUnits = serialItems.reduce(
+      (sum, item) => sum + item.quantity,
+      0,
+    );
+    const ownerEntries = new Map<
+      string,
+      { id: string; name: string; bulk: number; serial: number }
+    >();
 
     bulkItems.forEach((item) => {
-      const ownerId = item.ownerWarehouseId ?? 'unknown';
-      const ownerName = item.ownerWarehouseName ?? 'Sin dueño';
-      const current = ownerEntries.get(ownerId) ?? { id: ownerId, name: ownerName, bulk: 0, serial: 0 };
+      const ownerId = item.ownerWarehouseId ?? "unknown";
+      const ownerName = item.ownerWarehouseName ?? "Sin dueño";
+      const current = ownerEntries.get(ownerId) ?? {
+        id: ownerId,
+        name: ownerName,
+        bulk: 0,
+        serial: 0,
+      };
       current.bulk += item.quantity;
       ownerEntries.set(ownerId, current);
     });
 
     serialItems.forEach((item) => {
-      const ownerId = item.ownerWarehouseId ?? 'unknown';
-      const ownerName = item.ownerWarehouseName ?? 'Sin dueño';
-      const current = ownerEntries.get(ownerId) ?? { id: ownerId, name: ownerName, bulk: 0, serial: 0 };
+      const ownerId = item.ownerWarehouseId ?? "unknown";
+      const ownerName = item.ownerWarehouseName ?? "Sin dueño";
+      const current = ownerEntries.get(ownerId) ?? {
+        id: ownerId,
+        name: ownerName,
+        bulk: 0,
+        serial: 0,
+      };
       current.serial += item.quantity;
       ownerEntries.set(ownerId, current);
     });
@@ -173,13 +235,24 @@ export default function ObraDetailPage() {
       <Container size="xl" py="xl">
         <Stack gap="lg">
           <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-            <ActionIcon variant="light" size="lg" aria-label="Volver" onClick={() => router.back()}>
+            <ActionIcon
+              variant="light"
+              size="lg"
+              aria-label="Volver"
+              onClick={() => router.back()}
+            >
               <IconArrowLeft size={18} />
             </ActionIcon>
             <Group gap="xs" wrap="wrap">
-              {worksite ? <WorksiteBalanceExcelButton customerWorksiteId={worksite.id} /> : null}
               {worksite ? (
-                <Button variant="default" component={Link} href={`/customers?customerId=${worksite.customer.id}`}>
+                <WorksiteBalanceExcelButton customerWorksiteId={worksite.id} />
+              ) : null}
+              {worksite ? (
+                <Button
+                  variant="default"
+                  component={Link}
+                  href={`/customers?customerId=${worksite.customer.id}`}
+                >
                   Ver cliente
                 </Button>
               ) : null}
@@ -193,11 +266,124 @@ export default function ObraDetailPage() {
                   serial={inventory.serial}
                 />
               ) : null}
-              <Button variant="light" component={Link} href={`/inventory/ledger?customerWorksiteId=${worksiteId ?? ''}`}>
+              <Button
+                variant="light"
+                component={Link}
+                href={`/inventory/ledger?customerWorksiteId=${worksiteId ?? ""}`}
+              >
                 Ver movimientos completos
               </Button>
             </Group>
           </Group>
+
+          {allowed && inventory?.worksiteTransfersEnabled ? (
+            <Group>
+              <Button
+                disabled={!transfers}
+                onClick={() => {
+                  setReceiving(null);
+                  setTransferOpen(true);
+                }}
+              >
+                Trasladar entre obras
+              </Button>
+            </Group>
+          ) : null}
+          {transferError ? <Alert color="red">{transferError}</Alert> : null}
+          {transfers?.history.length ? (
+            <Paper withBorder radius="md" p="md">
+              <Stack gap="sm">
+                <Text fw={700}>
+                  Historial reciente de traslados entre obras
+                </Text>
+                {transfers.history.map((transfer) => (
+                  <Paper withBorder radius="md" p="sm" key={transfer.id}>
+                    <Stack gap={5}>
+                      <Group justify="space-between">
+                        <Text fw={600}>{transfer.code}</Text>
+                        <Badge
+                          color={
+                            transfer.status === "IN_TRANSIT"
+                              ? "orange"
+                              : "green"
+                          }
+                        >
+                          {transfer.status === "IN_TRANSIT"
+                            ? "En tránsito"
+                            : transfer.mode === "CORRECTION"
+                              ? "Rectificación histórica"
+                              : "Recibido"}
+                        </Badge>
+                      </Group>
+                      <Text size="sm">
+                        {transferSiteName(transfer.originSite)} →{" "}
+                        {transferSiteName(transfer.destinationSite)}
+                      </Text>
+                      <Text size="sm">
+                        {transfer.lines
+                          .map(
+                            (line) =>
+                              `${line.quantity} ${line.sourceMetadata.label}`,
+                          )
+                          .join(", ")}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {transfer.actorLabel} · {transfer.reason}
+                      </Text>
+                      <Group>
+                        {[transfer.outboundDocument, transfer.inboundDocument]
+                          .filter(Boolean)
+                          .map((doc) => (
+                            <Button
+                              key={doc!.id}
+                              size="xs"
+                              variant="subtle"
+                              disabled={!doc!.files[0]}
+                              onClick={() => {
+                                void downloadWorksiteTransferPdf(
+                                  doc!.files[0]?.id,
+                                  doc!.consecutive,
+                                ).catch((e) =>
+                                  setTransferError(
+                                    e instanceof Error
+                                      ? e.message
+                                      : "No se pudo descargar el PDF",
+                                  ),
+                                );
+                              }}
+                            >
+                              PDF {doc!.consecutive}
+                            </Button>
+                          ))}
+                      </Group>
+                      {transfer.status === "IN_TRANSIT" ? (
+                        <Button
+                          size="xs"
+                          variant="light"
+                          onClick={() => {
+                            setReceiving(transfer);
+                            setTransferOpen(true);
+                          }}
+                        >
+                          Registrar llegada
+                        </Button>
+                      ) : null}
+                    </Stack>
+                  </Paper>
+                ))}
+              </Stack>
+            </Paper>
+          ) : null}
+          {transfers && worksiteId ? (
+            <WorksiteTransferDialog
+              siteId={worksiteId}
+              opened={transferOpen}
+              context={transfers}
+              receiving={receiving}
+              onClose={() => setTransferOpen(false)}
+              onApplied={() => setInventoryRevision((value) => value + 1)}
+            />
+          ) : null}
 
           <PageHeaderCard
             title={pageTitle}
@@ -207,8 +393,12 @@ export default function ObraDetailPage() {
             accentColor="rgba(59,130,246,0.12)"
             aside={
               worksite ? (
-                <Badge color={worksite.active ? 'green' : 'gray'} variant="light" size="lg">
-                  {worksite.active ? 'Obra activa' : 'Obra inactiva'}
+                <Badge
+                  color={worksite.active ? "green" : "gray"}
+                  variant="light"
+                  size="lg"
+                >
+                  {worksite.active ? "Obra activa" : "Obra inactiva"}
                 </Badge>
               ) : null
             }
@@ -272,7 +462,7 @@ export default function ObraDetailPage() {
                       Alias operativo
                     </Text>
                     <Text fw={700} mt={6}>
-                      {worksite.alias ?? 'Sin alias'}
+                      {worksite.alias ?? "Sin alias"}
                     </Text>
                     <Text size="sm" c="dimmed" mt={4}>
                       Nombre corto usado en operacion
@@ -283,7 +473,7 @@ export default function ObraDetailPage() {
                       Direccion
                     </Text>
                     <Text fw={700} mt={6}>
-                      {worksite.worksite.address ?? 'Sin direccion registrada'}
+                      {worksite.worksite.address ?? "Sin direccion registrada"}
                     </Text>
                     <Text size="sm" c="dimmed" mt={4}>
                       Ubicacion base del frente
@@ -294,7 +484,17 @@ export default function ObraDetailPage() {
                       Acciones rapidas
                     </Text>
                     <Stack gap={6} mt={6}>
-                      <Button size="xs" variant="light" component={Link} href={annexBrowseUrl({customer:worksite.customer.id,worksite:worksite.id})}>Ver anexos</Button>
+                      <Button
+                        size="xs"
+                        variant="light"
+                        component={Link}
+                        href={annexBrowseUrl({
+                          customer: worksite.customer.id,
+                          worksite: worksite.id,
+                        })}
+                      >
+                        Ver anexos
+                      </Button>
                       <Button
                         size="xs"
                         variant="light"
@@ -334,7 +534,7 @@ export default function ObraDetailPage() {
           ) : null}
 
           {inventory ? (
-            <Paper withBorder radius="xl" p={{ base: 'md', md: 'lg' }}>
+            <Paper withBorder radius="xl" p={{ base: "md", md: "lg" }}>
               <Stack gap="md">
                 <div>
                   <Text fw={700}>Inventario en obra</Text>
@@ -348,16 +548,21 @@ export default function ObraDetailPage() {
                   serial={inventory.serial}
                   bulkOwnerStackMode
                   isWorksiteView
-                  onInventoryChanged={() => setInventoryRevision(value => value + 1)}
-                  serialSectionTitle={`MAQUINARIA EN ${worksite?.worksite.name ?? 'OBRA'}`}
+                  onInventoryChanged={() => setInventoryRevision((value) => value + 1)}
+                  serialSectionTitle={`MAQUINARIA EN ${worksite?.worksite.name ?? "OBRA"}`}
                 />
               </Stack>
             </Paper>
           ) : null}
 
-          <Paper withBorder radius="xl" p={{ base: 'md', md: 'lg' }}>
+          <Paper withBorder radius="xl" p={{ base: "md", md: "lg" }}>
             <Stack gap="md">
-              <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
+              <Group
+                justify="space-between"
+                align="flex-start"
+                wrap="wrap"
+                gap="sm"
+              >
                 <div>
                   <Text fw={700}>Movimientos recientes</Text>
                   <Text size="sm" c="dimmed">
@@ -376,9 +581,12 @@ export default function ObraDetailPage() {
                 />
               ) : (
                 <Paper radius="lg" p="xl" bg="gray.0">
-                  <Text fw={700}>No hay movimientos recientes para esta obra.</Text>
+                  <Text fw={700}>
+                    No hay movimientos recientes para esta obra.
+                  </Text>
                   <Text size="sm" c="dimmed" mt={6}>
-                    Cuando entren o salgan equipos y materiales, la trazabilidad aparecera aqui.
+                    Cuando entren o salgan equipos y materiales, la trazabilidad
+                    aparecera aqui.
                   </Text>
                 </Paper>
               )}

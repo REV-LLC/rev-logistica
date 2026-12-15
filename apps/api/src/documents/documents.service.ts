@@ -425,6 +425,7 @@ export class DocumentsService {
             },
           });
           if (!document) throw new NotFoundException('Document not found');
+      if(await tx.worksiteTransfer?.count({where:{OR:[{outboundDocumentId:document.id},{inboundDocumentId:document.id}]}}))throw new BadRequestException('Este documento pertenece a un traslado entre obras y se gestiona desde el historial de la obra.');
           const hasAccessories = document.items.some((item) => item.accessoryId);
           if (document.status === DocumentStatus.CONFIRMED && hasAccessories) {
             return { confirmed: { id: document.id, status: document.status, consecutive: document.consecutive },
@@ -1601,6 +1602,7 @@ export class DocumentsService {
         },
       });
       if (!document) throw new NotFoundException('Document not found');
+      if(await tx.worksiteTransfer?.count({where:{OR:[{outboundDocumentId:document.id},{inboundDocumentId:document.id}]}}))throw new BadRequestException('Este documento pertenece a un traslado entre obras y se gestiona desde el historial de la obra.');
       if (document.type !== DocumentType.RETURN) {
         throw new BadRequestException(
           'Solo aplica para documentos de devolución',
@@ -1673,6 +1675,7 @@ export class DocumentsService {
         select: { id: true, type: true },
       });
       if (!document) throw new NotFoundException('Document not found');
+      if(await tx.worksiteTransfer?.count({where:{OR:[{outboundDocumentId:document.id},{inboundDocumentId:document.id}]}}))throw new BadRequestException('Este documento pertenece a un traslado entre obras y se gestiona desde el historial de la obra.');
       if (document.type !== DocumentType.RETURN) {
         throw new BadRequestException(
           'Solo aplica para documentos de devolución',
@@ -2364,10 +2367,14 @@ export class DocumentsService {
       throw new NotFoundException('Document not found');
     }
     assertCanViewDocument(document, requester);
+    const managedTransfer=await this.prisma.worksiteTransfer?.findFirst({where:{OR:[{outboundDocumentId:document.id},{inboundDocumentId:document.id}]},select:{id:true,number:true,mode:true,status:true,originSiteId:true,destinationSiteId:true}});
+    const transferPdf=managedTransfer?await this.prisma.fileObject.findFirst({where:{documentId:document.id,fileType:'GENERATED_DOCUMENT_PDF'},select:{id:true},orderBy:{createdAt:'desc'}}):null;
+
 
     return {
       ...document,
-      historicalCorrectionsEnabled: document.type === DocumentType.REMISSION && document.status === DocumentStatus.CONFIRMED,
+      worksiteTransfer:managedTransfer?{...managedTransfer,code:`TR-${String(managedTransfer.number).padStart(6,'0')}`,pdfFileId:transferPdf?.id??null}:null,
+      historicalCorrectionsEnabled: document.type === DocumentType.REMISSION && document.status === DocumentStatus.CONFIRMED && !(await this.prisma.worksiteTransfer?.count({where:{OR:[{outboundDocumentId:document.id},{inboundDocumentId:document.id},{lines:{some:{sourceLedger:{refDocumentId:document.id}}}}]}})),
       correction: document.correctionVersion ? await this.latestCorrectionMetadata(document.id) : null,
       creator: document.creator
         ? {

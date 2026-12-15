@@ -163,6 +163,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://corrections:qa-correction-only@127.0.0.1:5432/corrections_qa_ci
       CORRECTION_TEST_DATABASE_URL: postgresql://corrections:qa-correction-only@127.0.0.1:5432/corrections_qa_ci
+      WORKSITE_TRANSFER_TEST_DATABASE_URL: postgresql://corrections:qa-correction-only@127.0.0.1:5432/corrections_qa_ci
     steps:
       - uses: actions/checkout@v4
         with:
@@ -177,4 +178,5 @@ jobs:
       # use the complete current schema and install the production fence SQL.
       - run: npm --workspace apps/api exec prisma db push -- --skip-generate
       - run: npm --workspace apps/api exec prisma db execute -- --file prisma/migrations/20261215000001_correction_history_fence/migration.sql --schema prisma/schema.prisma
-      - run: npm --workspace apps/api test -- --runInBand remission-correction
+      - run: npm --workspace apps/api exec prisma db execute -- --file prisma/migrations/20261215000003_worksite_transfer_history_fence/migration.sql --schema prisma/schema.prisma
+      - run: npm --workspace apps/api test -- --runInBand remission-correction worksite-transfer

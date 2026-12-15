@@ -1279,6 +1279,7 @@ export class InventoryService {
           where: {
             ownerWarehouseId: { in: ownerWarehouseIds },
             movementType: { in: [MovementType.IN, MovementType.TRANSIT] },
+            worksiteTransferId: null,
             customerWorksiteId: { not: null },
             skuId: { in: bulkSkuIds },
           },
@@ -2688,6 +2689,7 @@ export class InventoryService {
     }
 
     const result = {
+      worksiteTransfersEnabled: true,
       customerWorksiteId,
       bulk,
       serial,

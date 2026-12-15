@@ -1,3 +1,7 @@
+import {
+  transferBillingDocuments,
+  type TransferBillingContext,
+} from './worksite-transfer-billing';
 import { sameAnnexRentalIdentity } from './annex-correction-scope';
 import { restoreStandaloneDailyCatalog } from './annex-catalog-daily';
 import { legacyCommercialBridge } from '../commercial-profiles/commercial-legacy-bridge';
@@ -14,6 +18,7 @@ import type { SourceIssue } from './annex-inventory';
 
 type Ledger = {
   id: string;
+  billingDocumentItemId?: string | null;
   refDocumentId: string | null;
   assetId: string | null;
   skuId: string | null;
@@ -63,6 +68,7 @@ export async function applyCommercialComposition(
   period: AnnexInput['period'],
   siteId: string,
   history: AnnexInput[],
+  transferContext: TransferBillingContext = [],
 ) {
   const physicalLots = structuredClone(lots);
   let documents = await tx.document.findMany({
@@ -115,6 +121,7 @@ export async function applyCommercialComposition(
     throw new BadRequestException(
       'El historial documental requiere procesamiento por lotes',
     );
+  documents = transferBillingDocuments(documents, transferContext);
   const accessoryMovements = await tx.accessoryMovement.findMany({
     where: { documentId: { in: documents.map((d) => d.id) } },
     select: {
@@ -148,7 +155,9 @@ export async function applyCommercialComposition(
       : undefined;
     if (!doc || !usesCommercialV2(doc.docDate)) return [];
     const items = doc.items.filter((i) =>
-      lot.assetId
+      row?.billingDocumentItemId
+        ? i.id === row.billingDocumentItemId
+        : lot.assetId
         ? i.assetId === lot.assetId
         : !i.assetId &&
           i.skuId === lot.skuId &&

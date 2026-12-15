@@ -151,6 +151,7 @@ const baseRentalSchema = z
       .optional(),
     deliveredOn: date,
     billingStartsOn: date.optional(),
+    billingStartExclusive: z.boolean().optional(),
     quantity: decimal,
     billingAreaM2: decimal.optional(),
     source,
@@ -161,6 +162,7 @@ const baseRentalSchema = z
             date,
             billingCutoffDate: date.optional(),
             loss: z.boolean().optional(),
+            continuesRental: z.boolean().optional(),
             quantity: decimal,
             source,
           })
@@ -227,11 +229,13 @@ export const annexInputSchema = z
       unitPrice: money.nullable(),
       tablePrice: pricing.optional(),
       thisCutOnly: z.literal(true).optional(),
-    }).strict().refine(rate => Number(rate.tablePrice?.discountPercent ?? 0) <= 100, 'El descuento debe estar entre 0 y 100')
-      .refine(rate => !(rate.tablePrice && rate.thisCutOnly) &&
+    }).strict().refine(
+            (rate) => Number(rate.tablePrice?.discountPercent ?? 0) <= 100, 'El descuento debe estar entre 0 y 100')
+      .refine(
+            (rate) => !(rate.tablePrice && rate.thisCutOnly) &&
       (rate.unitPrice === null || (!rate.tablePrice && !rate.thisCutOnly)),
       'Selecciona una sola regla de precio por referencia')).max(500).refine(
-      rates => new Set(rates.map(rate => rate.skuId + ':' + rate.quantityBasis)).size === rates.length,
+        (rates) => new Set(rates.map((rate) => rate.skuId + ':' + rate.quantityBasis)).size === rates.length,
       'Tarifa de obra duplicada para la misma referencia y unidad de cobro',
     ).optional(),
     additionalCharges: z

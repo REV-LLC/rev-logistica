@@ -61,7 +61,7 @@ export function prepareCommercialV2(
         itemId.startsWith('legacy-origin:') ||
         itemId.startsWith('implement-origin:')
           ? lot.returns
-          : [...lot.returns.filter(event => event.loss), ...documents
+          : [...lot.returns.filter((event) => event.loss), ...documents
               .filter((d) => d.type === 'RETURN')
               .flatMap((d) =>
                 d.items
@@ -74,6 +74,8 @@ export function prepareCommercialV2(
                             i.billingCutoffDate,
                           ),
                         }
+                      : {}),
+                      ...(i.continuesRental ? { continuesRental: true }
                       : {}),
                     quantity: String(i.assetId ? 1 : (i.quantity ?? 1)),
                     source: { reference: i.id, origin: 'INVENTORY' as const },
@@ -257,7 +259,9 @@ export function prepareCommercialV2(
             'Confirma cómo distribuir los mínimos entre las modalidades utilizadas en este alquiler',
         };
       const id = `${lot.id}@${segment.from}`;
-      const old = history.flatMap((h) => h.rentals).find((r) => r.id === id && sameAnnexRentalIdentity(r, lot));
+      const old = history
+        .flatMap((h) => h.rentals)
+        .find((r) => r.id === id && sameAnnexRentalIdentity(r, lot));
       const rental: Lot = {
         ...lot,
         id,
@@ -329,7 +333,10 @@ export function prepareCommercialV2(
           if (!at(date).has(itemId)) continue;
           const oldDay = history
             .flatMap((h) => h.machineDays)
-            .find((d) => d.rentalId === id && d.assetId === identity && d.date === date);
+            .find(
+              (d) =>
+                d.rentalId === id && d.assetId === identity && d.date === date,
+            );
           machineDays.push({
             assetId: identity,
             rentalId: id,
