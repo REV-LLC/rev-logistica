@@ -1,9 +1,14 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { Client } from 'pg';
 import { AnnexSourceService } from './annex-source.service';
 import { calculateAnnex } from './annex-engine';
-import type { AnnexInput } from './annex-input';
+import { annexInputSchema, type AnnexInput } from './annex-input';
+import { AnnexesService } from './annexes.service';
+import { WorksiteLossService } from '../inventory/worksite-loss.service';
 import { CorrectionAnnexesService } from './correction-annexes.service';
 import { DocumentPdfSnapshotService, GENERATED_DOCUMENT_PDF, GENERATED_DOCUMENT_PDF_CATEGORY } from '../documents/document-pdf-snapshot.service';
 import { RemissionCorrectionPlanner } from '../documents/remission-correction-planner.service';
@@ -32,6 +37,7 @@ suite('historical corrections: real PostgreSQL planner, saved annexes and live h
   const correctionAnnexes = new CorrectionAnnexesService(source);
   const pdf = new DocumentPdfSnapshotService(prisma as never, {} as never);
   const inventory = new InventoryService(prisma as never, { get: async () => undefined, set: async () => undefined, del: async () => undefined } as never);
+  const annexes = new AnnexesService(prisma as never, new WorksiteLossService(prisma as never, inventory));
   const planner = new RemissionCorrectionPlanner(pdf, correctionAnnexes);
   const corrections = new RemissionCorrectionsService(prisma as never, planner, pdf, inventory);
   let userId: string, ownerId: string, warehouseId: string, familyId: string, customerId: string;
@@ -47,6 +53,23 @@ suite('historical corrections: real PostgreSQL planner, saved annexes and live h
     storageKey: `https://storage.invalid/qa/${correction.id}${original ? '-original' : ''}.pdf`,
     storageProvider: 'R2', mimeType: 'application/pdf', sizeBytes: 100, createdBy: actorId,
   });
+
+  beforeAll(async () => {
+    const client = new Client({ connectionString: url });
+    await client.connect();
+    try {
+      // db push creates tables, but SQL-only production concurrency and numbering
+      // functions must also be exercised by this isolated integration suite.
+      await client.query(readFileSync(resolve(__dirname, '../../prisma/migrations/20261215000001_correction_history_fence/migration.sql'), 'utf8'));
+      const numbering = readFileSync(resolve(__dirname, '../../prisma/migrations/20261117200000_annex_code_year/migration.sql'), 'utf8');
+      await client.query(numbering.slice(numbering.indexOf('CREATE OR REPLACE FUNCTION reserve_annex_code'), numbering.lastIndexOf('COMMIT;')));
+      await client.query(`DO $$ BEGIN
+        IF NOT EXISTS (SELECT FROM pg_trigger WHERE tgname = 'assign_draft_annex_code' AND tgrelid = '"AnnexDraft"'::regclass) THEN
+          CREATE TRIGGER assign_draft_annex_code BEFORE INSERT ON "AnnexDraft" FOR EACH ROW EXECUTE FUNCTION assign_draft_annex_code();
+        END IF;
+      END $$;`);
+    } finally { await client.end(); }
+  }, 30000);
 
   beforeEach(async () => {
     familyIds = []; siteIds = []; projectIds = []; documentIds = []; skuIds = []; assetIds = [];
@@ -89,7 +112,10 @@ suite('historical corrections: real PostgreSQL planner, saved annexes and live h
     if (familyIds?.length) await prisma.assetFamily.deleteMany({ where: { id: { in: familyIds } } });
     if (siteIds?.length) await prisma.customerWorksite.deleteMany({ where: { id: { in: siteIds } } });
     if (projectIds?.length) await prisma.worksite.deleteMany({ where: { id: { in: projectIds } } });
-    if (customerId) await prisma.customer.delete({ where: { id: customerId } });
+    if (customerId) {
+      await prisma.annexCustomerPrefix.deleteMany({ where: { customerId } });
+      await prisma.customer.delete({ where: { id: customerId } });
+    }
     if (warehouseId) await prisma.warehouse.delete({ where: { id: warehouseId } });
     if (ownerId) await prisma.owner.delete({ where: { id: ownerId } });
     if (userId) await prisma.user.delete({ where: { id: userId } });
@@ -356,6 +382,113 @@ suite('historical corrections: real PostgreSQL planner, saved annexes and live h
     const before = await domainState();
     await expect(confirm(preview)).rejects.toBeInstanceOf(ConflictException);
     expect(await domainState()).toEqual(before); expect(pdf.stageCorrection).not.toHaveBeenCalled();
+  }, 60000);
+
+
+  it('rejects stale screen inputs for existing AND brand-new cuts after correction, then accepts the refreshed version', async () => {
+    await saved(sourceSite, 0);
+    const heldExisting = await source.prepare(sourceSite, periods[0].from, periods[0].to, periods[0].through, true);
+    const december = { from: '2026-12-01', to: '2026-12-15', through: '2026-12-15' };
+    const heldOrigin = await source.prepare(sourceSite, december.from, december.to, december.through, true);
+    const heldDestination = await source.prepare(destinationSite, december.from, december.to, december.through, true);
+    expect(heldExisting.input.sourceCorrectionVersion ?? 0).toBe(0);
+    const preview = await corrections.preview(docId, request(), userId); await confirm(preview);
+    const applied = await domainState();
+    const payload = (site: string, prepared: typeof heldExisting, revision: number) => ({ customerWorksiteId: site,
+      expectedRevision: revision, input: JSON.parse(JSON.stringify(prepared.input)), sourceIssues: prepared.sourceIssues,
+      reason: 'QA guardar desde una pantalla anterior a la corrección' });
+    // Even guessing the new saved revision cannot authorize obsolete inventory.
+    await expect(annexes.save(payload(sourceSite, heldExisting, 2), userId)).rejects.toThrow(/historial de esta obra fue corregido/);
+    await expect(annexes.save(payload(sourceSite, heldOrigin, 0), userId)).rejects.toThrow(/historial de esta obra fue corregido/);
+    await expect(annexes.save(payload(destinationSite, heldDestination, 0), userId)).rejects.toThrow(/historial de esta obra fue corregido/);
+    expect(await domainState()).toEqual(applied);
+    expect(await prisma.annexDraft.count({ where: { customerWorksiteId: destinationSite } })).toBe(0);
+    const refreshed = await source.prepare(destinationSite, december.from, december.to, december.through, true);
+    const screenInput = annexInputSchema.parse(JSON.parse(JSON.stringify(refreshed.input)));
+    expect(screenInput.sourceCorrectionVersion).toBe(1);
+    expect(screenInput.rentals.find(rental => rental.id === ledgerId)).toMatchObject({ deliveredOn: '2026-09-08', quantity: '28' });
+    const savedFresh = await annexes.save({ ...payload(destinationSite, refreshed, 0), input: screenInput, reason: 'QA guardar corte nuevo tras revisar el historial actualizado' }, userId);
+    expect((savedFresh.revisions[0].input as unknown as AnnexInput).sourceCorrectionVersion).toBe(1);
+    const reloaded = await source.prepare(destinationSite, december.from, december.to, december.through, true);
+    expect(reloaded.revision).toBe(1); expect(reloaded.input.sourceCorrectionVersion).toBe(1);
+    expect(reloaded.input.rentals.find(rental => rental.id === ledgerId)?.quantity).toBe('28');
+  }, 60000);
+
+  it('overlays only the current correction token when loading an untouched invoiced historical revision', async () => {
+    const august = { from: '2026-08-01', to: '2026-08-15', through: '2026-08-15' };
+    const initial = await source.prepare(sourceSite, august.from, august.to, august.through, true);
+    const original = await annexes.save({ customerWorksiteId: sourceSite, expectedRevision: 0, invoiceNumber: 'QA-FE-FROZEN-AUGUST',
+      input: initial.input, sourceIssues: initial.sourceIssues, reason: 'QA factura histórica anterior a la entrega corregida' }, userId);
+    const preview = await corrections.preview(docId, request(), userId);
+    expect((preview.preview as any).annexes).toEqual([]); await confirm(preview);
+    const beforeLoad = await domainState();
+    const frozen = await source.prepare(sourceSite, august.from, august.to, august.through, true);
+    expect(frozen.input.sourceCorrectionVersion).toBe(1);
+    expect(frozen.revision).toBe(1); expect(frozen.invoiceNumber).toBe('QA-FE-FROZEN-AUGUST');
+    const oldInput = original.revisions[0].input as unknown as AnnexInput;
+    expect(oldInput.sourceCorrectionVersion).toBeUndefined();
+    expect(frozen.input).toEqual({ ...oldInput, sourceCorrectionVersion: 1 });
+    expect(frozen.result).toEqual(original.revisions[0].result);
+    expect(annexInputSchema.parse(JSON.parse(JSON.stringify(frozen.input))).sourceCorrectionVersion).toBe(1);
+    expect(await domainState()).toEqual(beforeLoad);
+    const unchanged = await prisma.annexDraft.findUniqueOrThrow({ where: { id: original.id }, include: { revisions: true } });
+    expect(unchanged.annexCode).toBe(original.annexCode); expect(unchanged.annexYear).toBe(original.annexYear);
+    expect(unchanged.revision).toBe(1); expect(unchanged.revisions).toHaveLength(1);
+    expect(unchanged.revisions[0]).toEqual(original.revisions[0]);
+  }, 60000);
+
+  it('rolls correction back when a READ COMMITTED writer creates a new cut after the final snapshot while correction waits for its site lock', async () => {
+    const body = request(); const preview = await corrections.preview(docId, body, userId);
+    expect(preview.status).toBe('PREVIEW'); expect((preview.preview as any).annexes).toEqual([]);
+    const initial = await source.prepare(sourceSite, periods[0].from, periods[0].to, periods[0].through, true);
+    const before = await domainState();
+    const planning = jest.spyOn(planner, 'plan');
+    const writer = new Client({ connectionString: url, application_name: 'qa-annex-rc-writer' });
+    await writer.connect(); await writer.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    let releaseStage: () => void = () => undefined;
+    const stagedAndLocked = new Promise<void>(resolveStage => { releaseStage = resolveStage; });
+    jest.mocked(pdf.stageCorrection).mockImplementationOnce(async (document, correction, actor) => {
+      await writer.query('SELECT id FROM "CustomerWorksite" WHERE id=$1 FOR UPDATE', [sourceSite]);
+      releaseStage();
+      return staged(document, correction, actor);
+    });
+    const confirming = confirm(preview).then(result => ({ result, error: null }), error => ({ result: null, error }));
+    try {
+      await Promise.race([stagedAndLocked, confirming.then(() => { throw new Error('Confirmation ended before the race reached PDF staging'); })]);
+      let blocked = false;
+      for (let attempts = 0; attempts < 500; attempts++) {
+        await writer.query('SELECT pg_stat_clear_snapshot()');
+        const waiting = await writer.query(`SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()
+          AND wait_event_type='Lock' AND query LIKE '%"CustomerWorksite"%'`);
+        if (waiting.rowCount) { blocked = true; break; }
+        await new Promise(resolveWait => setTimeout(resolveWait, 10));
+      }
+      expect(blocked).toBe(true);
+      const fenceBefore = (await writer.query('SELECT version FROM "InventoryCorrectionEpoch" WHERE id=$1', ['history'])).rows[0].version;
+      const newDraftId = randomUUID(), newRevisionId = randomUUID();
+      const created = await writer.query(`INSERT INTO "AnnexDraft" (id,"customerWorksiteId","periodFrom","periodTo",revision)
+        VALUES ($1,$2,$3,$4,1) RETURNING id,"annexCode"`, [newDraftId, sourceSite, periods[0].from, periods[0].to]);
+      expect(created.rows[0].annexCode).toBeTruthy();
+      await writer.query(`INSERT INTO "AnnexDraftRevision" (id,"draftId",revision,through,input,result,"sourceIssues",reason,"createdBy")
+        VALUES ($1,$2,1,$3,$4::jsonb,$5::jsonb,$6::jsonb,$7,$8)`, [newRevisionId, newDraftId, periods[0].through,
+        JSON.stringify(initial.input), JSON.stringify(initial.result), JSON.stringify(initial.sourceIssues), 'QA corte nuevo guardado por escritor READ COMMITTED', userId]);
+      await writer.query('COMMIT');
+      const outcome = await confirming;
+      expect(outcome.error).toBeInstanceOf(ConflictException); expect(outcome.result).toBeNull();
+      // One simulation, the stale final plan, then a fresh retry that observes
+      // the newly committed cut. The RC fence must reject the first final plan.
+      expect(planning.mock.calls.length).toBeGreaterThanOrEqual(3);
+      expect((await writer.query('SELECT version FROM "InventoryCorrectionEpoch" WHERE id=$1', ['history'])).rows[0].version).toBeGreaterThan(fenceBefore);
+      const after = await domainState();
+      expect(after.documents).toEqual(before.documents); expect(after.ledger).toEqual(before.ledger); expect(after.files).toEqual(before.files);
+      expect(after.drafts).toHaveLength(1); expect(after.drafts[0]).toMatchObject({ id: newDraftId, revision: 1, customerWorksiteId: sourceSite });
+      expect(after.drafts[0].revisions).toHaveLength(1);
+      expect(after.drafts[0].revisions[0]).toMatchObject({ id: newRevisionId, reason: 'QA corte nuevo guardado por escritor READ COMMITTED', input: initial.input });
+      expect(await prisma.customerWorksite.findMany({ where: { id: { in: siteIds } }, select: { correctionVersion: true } })).toEqual([{ correctionVersion: 0 }, { correctionVersion: 0 }]);
+      expect(await prisma.documentCorrection.findUnique({ where: { id: preview.id } })).toMatchObject({ status: 'BLOCKED', appliedAt: null });
+    } finally {
+      await writer.query('ROLLBACK'); await writer.end(); await confirming;
+    }
   }, 60000);
 
 });
