@@ -176,5 +176,5 @@ jobs:
       # Historical data migrations require the live catalogue. Isolated fixtures
       # use the complete current schema and install the production fence SQL.
       - run: npm --workspace apps/api exec prisma db push -- --skip-generate
-      - run: npm --workspace apps/api exec prisma db execute -- --file prisma/migrations/20261215000001_correction_history_fence/migration.sql
+      - run: npm --workspace apps/api exec prisma db execute -- --file prisma/migrations/20261215000001_correction_history_fence/migration.sql --schema prisma/schema.prisma
       - run: npm --workspace apps/api test -- --runInBand remission-correction
