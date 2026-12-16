@@ -1,3 +1,4 @@
+import { annexIsIncomplete } from "./annex-review";
 import { annexAmounts, annexTransportRows, annexTransportTotals } from "./annex-totals";
 import { isDailyAnnex } from "./annex-daily-scope";
 import { documentBranding, type DocumentBranding } from "./document-branding";
@@ -83,6 +84,11 @@ export async function createAnnexPdf(data: AnnexExport, options: { print?: boole
     pdf.text(customer, left + 3, boxY + 8.5);
     pdf.text(site, 178, boxY + 8.5);
     y = boxY + boxHeight + 4;
+    if (annexIsIncomplete(data.issues)) {
+      pdf.setTextColor(170, 30, 30); pdf.setFontSize(8); pdf.setFont("helvetica", "bold");
+      pdf.text("BORRADOR PARCIAL - CONCILIACION PENDIENTE - NO COBRAR", left, y + 3);
+      y += 9;
+    }
   };
   const tableHeader = () => {
     pdf.setFont("helvetica", "bold");
@@ -176,10 +182,10 @@ export async function createAnnexPdf(data: AnnexExport, options: { print?: boole
   y += 10;
 
   // Customer-entered observations replace internal review alerts in the printed document.
-  const observations = data.input.observations?.trim() || "";
+  const observations = [data.input.observations?.trim() || "", ...(annexIsIncomplete(data.issues) ? data.issues.filter(i => ["RETURN_ALLOCATION_REVIEW", "INVENTORY_REVIEW"].includes(i.code)).map(i => i.message) : [])].filter(Boolean).join("\n");
   pdf.setFont("helvetica", "normal"); pdf.setFontSize(7);
   const beside = observations ? pdf.splitTextToSize(observations, 151) as string[] : [];
-  const fitsBeside = beside.length * 3.5 + 9 <= 42;
+  const fitsBeside = !annexIsIncomplete(data.issues) && beside.length * 3.5 + 9 <= 42;
   const observationHeading = () => {
     pdf.setTextColor(...muted); pdf.setFont("helvetica", "bold"); pdf.setFontSize(8);
     pdf.text("Observaciones", left, y + 4); y += 9;
@@ -208,7 +214,7 @@ export async function createAnnexPdf(data: AnnexExport, options: { print?: boole
     ["Descuentos y exenciones", "- " + money(amounts.discount)],
     ["Subtotal", money(amounts.subtotal)],
     [`IVA (${data.input.policy.vatPercent ?? 0} %)`, money(amounts.vat)],
-    ["TOTAL A PAGAR", money(amounts.total)],
+    [annexIsIncomplete(data.issues) ? "PARCIAL - NO COBRAR" : "TOTAL A PAGAR", money(amounts.total)],
   ];
   pdf.setFillColor(240, 244, 246); pdf.roundedRect(173, y, 112, 42, 2, 2, "F");
   breakdown.forEach(([label, value], i) => {

@@ -1,3 +1,4 @@
+jest.mock('./annex-source.service', () => ({AnnexSourceService: jest.fn().mockImplementation(() => ({prepare: jest.fn().mockResolvedValue({sourceIssues: []})}))}));
 import 'reflect-metadata';
 import { ExecutionContext, INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';

@@ -72,6 +72,9 @@ export class CreateDirectDocumentDto {
   @IsString()
   notes?: string;
 
+  @IsOptional() @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  billingCutoffDate?: string;
+
   @IsOptional()
   @IsString()
   @Matches(COLOMBIAN_PHONE_INPUT_PATTERN)

@@ -1,3 +1,5 @@
+import { AnnexSourceService } from './annex-source.service';
+import { incompleteAnnex } from './return-history-validation';
 import {
   BadGatewayException,
   BadRequestException,
@@ -119,6 +121,8 @@ export class AnnexSharingService {
         'Adjunta el PDF del anexo, de máximo 10 MB',
       );
     }
+    const current = await new AnnexSourceService(this.prisma).prepare(id, input.from, input.to, input.through, true);
+    if (incompleteAnnex(current.sourceIssues)) throw new BadRequestException('Anexo parcial pendiente de conciliación: no se puede compartir para cobro.');
     const recipient =
       input.channel === 'WHATSAPP'
         ? normalizeRequiredColombianPhone(input.recipient)

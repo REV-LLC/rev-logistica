@@ -1,3 +1,4 @@
+jest.mock('../annexes/return-history-validation', () => ({assertReturnHistory: jest.fn().mockResolvedValue(undefined)}));
 import * as commercialHistory from '../commercial-profiles/commercial-history';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import {

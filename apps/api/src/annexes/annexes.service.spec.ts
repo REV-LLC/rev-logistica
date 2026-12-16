@@ -1,3 +1,4 @@
+jest.mock('./return-history-validation', () => ({returnHistoryIssues: jest.fn().mockResolvedValue([]), incompleteAnnex: jest.requireActual('./return-history-validation').incompleteAnnex}));
 import { AnnexesService } from './annexes.service';
 const input = {
   period: { from: '2026-09-16', to: '2026-09-30', through: '2026-09-25' },
@@ -159,4 +160,10 @@ it('permits only the unused tail after a partial invoice, preserving overlap pro
   const part=(from:string)=>({...payload,input:{...input,period:{from,to:'2026-09-30',through:'2026-09-30'}}});
   await expect(service.save(part('2026-09-25'),'author')).rejects.toThrow('solapado');
   await expect(service.save(part('2026-09-26'),'author')).resolves.toBeDefined();
+});
+
+it('rejects client-reported partial sources before saving a definitive revision',async()=>{
+ const {service,tx}=setup();
+ await expect(service.save({...payload,sourceIssues:[{code:'RETURN_ALLOCATION_REVIEW',reference:'sku:owner',message:'Pendiente DV'}]},'author')).rejects.toThrow('Anexo parcial');
+ expect(tx.annexDraftRevision.create).not.toHaveBeenCalled();
 });

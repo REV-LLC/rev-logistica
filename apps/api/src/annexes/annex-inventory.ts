@@ -1,5 +1,5 @@
-import { Prisma } from '@prisma/client';
 import { BadRequestException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { inventoryBusinessDay } from '../inventory/business-date-ledger-order';
 import type { AnnexInput } from './annex-input';
 import { returnBillingSlices } from './annex-return-cutoffs';
@@ -26,6 +26,8 @@ export type InventorySourceRow = {
     consecutive: string | null;
     id?: string;
     items?: Array<{
+      id?: string;
+      sourceDocumentItemId?: string | null;
       skuId: string | null;
       assetId: string | null;
       condition: string | null;
@@ -44,7 +46,6 @@ export function inventoryToAnnex(
   const rentals: AnnexInput['rentals'] = [];
   const machineDays: AnnexInput['machineDays'] = [];
   const groups = new Map<string, InventorySourceRow[]>();
-  const billingSlices = returnBillingSlices(rows);
   for (const row of rows) {
     const key = `${row.assetId ?? row.sku?.id ?? row.id}:${row.ownerWarehouseId}`;
     const group = groups.get(key) ?? [];
@@ -52,7 +53,23 @@ export function inventoryToAnnex(
     groups.set(key, group);
   }
   for (const [key, group] of groups) {
+    let billingSlices: ReturnType<typeof returnBillingSlices>;
+    try {
+      billingSlices = returnBillingSlices(group, rows);
+    } catch (error) {
+      if (!(error instanceof BadRequestException)) throw error;
+      issues.push({
+        code: 'RETURN_ALLOCATION_REVIEW',
+        reference: key,
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Cortes ambiguos: requiere conciliación',
+      });
+      continue;
+    }
     const lots: Array<{
+      itemIds: string[];
       input: AnnexInput['rentals'][number];
       remaining: Prisma.Decimal;
     }> = [];
@@ -99,6 +116,15 @@ export function inventoryToAnnex(
           break;
         }
         lots.push({
+          itemIds: (row.document?.items ?? [])
+            .filter((i) =>
+              row.assetId
+                ? i.assetId === row.assetId
+                : !i.assetId &&
+                  i.skuId === sku.id &&
+                  (!i.condition || i.condition === row.ownerWarehouseId),
+            )
+            .flatMap((i) => (i.id ? [i.id] : [])),
           remaining: delta,
           input: {
             id: row.id,
@@ -115,7 +141,11 @@ export function inventoryToAnnex(
         });
       } else {
         const slices = billingSlices.get(row.id) ?? [
-          { quantity: delta.negated(), cutoff: undefined },
+          {
+            quantity: delta.negated(),
+            cutoff: undefined,
+            sourceDocumentItemId: undefined,
+          },
         ];
         for (const slice of slices) {
           let remaining = slice.quantity;
@@ -125,13 +155,17 @@ export function inventoryToAnnex(
               lot.input.source.reference !== row.rentalSourceLedgerId
             )
               continue;
+            if (
+              slice.sourceDocumentItemId &&
+              !lot.itemIds.includes(slice.sourceDocumentItemId)
+            )
+              continue;
             if (remaining.isZero()) break;
             const amount = Prisma.Decimal.min(lot.remaining, remaining);
             if (amount.isZero()) continue;
             if (slice.cutoff && slice.cutoff < lot.input.deliveredOn) {
-              throw new BadRequestException(
-                `El corte de ${row.document?.consecutive ?? 'la devolución'} para ${sku.name} es anterior a la entrega`,
-              );
+              problem = `${sku.name}: ${row.document?.consecutive ?? row.id}, devolución física ${date}, cantidad ${slice.quantity.toString()}, corte comercial ${slice.cutoff}; entrega ${lot.input.deliveredOn} (${lot.input.source.reference}), cantidad afectada ${amount.toString()}. El corte es anterior a la entrega asignada. Revisa fechas, propietario y origen de las devoluciones retroactivas antes de confirmar; no se infiere una fecha correcta.`;
+              break;
             }
             lot.remaining = lot.remaining.minus(amount);
             remaining = remaining.minus(amount);
@@ -152,6 +186,7 @@ export function inventoryToAnnex(
               },
             });
           }
+          if (problem) break;
           if (remaining.gt(0)) {
             problem = 'Devolución sin saldo de origen suficiente';
             break;
@@ -162,9 +197,11 @@ export function inventoryToAnnex(
     }
     if (problem) {
       issues.push({
-        code: 'INVENTORY_REVIEW',
+        code: problem.includes('corte es anterior')
+          ? 'RETURN_ALLOCATION_REVIEW'
+          : 'INVENTORY_REVIEW',
         reference: key,
-        message: problem,
+        message: `${problem} Historial a revisar: ${group.map((r) => `${r.document?.consecutive ?? r.id} (${inventoryBusinessDay(r.effectiveAt)}, cantidad ${r.quantity.toString()})`).join('; ')}`,
       });
       continue;
     }

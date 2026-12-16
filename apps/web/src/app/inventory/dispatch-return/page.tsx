@@ -517,6 +517,7 @@ export default function RemisionDevolucionPage() {
 
       const documentPayload = {
         type: docType,
+        ...(docType === 'RETURN' && cutOffDate ? { billingCutoffDate: cutOffDate } : {}),
         status: 'CONFIRMED',
         number: withDocPrefix(consecutive, docType),
         warehouseId: warehouseId ?? undefined,
@@ -706,7 +707,8 @@ export default function RemisionDevolucionPage() {
             />
             {docType === 'RETURN' && (
               <TextInput
-                label="Fecha de corte (opcional)"
+                label="Fecha de corte comercial (opcional)"
+                description="La fecha física es la recepción; el corte define el último día de cobro. Al confirmar se valida también el efecto sobre devoluciones posteriores. Si hay conflicto, puedes conservar una solicitud en borrador."
                 type="date"
                 value={cutOffDate}
                 onChange={(event) => setCutOffDate(event.target.value)}
