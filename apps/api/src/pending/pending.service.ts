@@ -187,21 +187,33 @@ export class PendingService {
         href: '/tasks',
         ...(t.dueDate ? { dueOn: storedTaskDay(t.dueDate) } : {}),
       });
-    for (const r of reminders as any[])
-      if (
-        !['TASK', 'VEHICLE'].includes(r.entity?.type) &&
-        (r.status !== 'UPCOMING' ||
-          (r.dueAt && day(new Date(r.dueAt)) <= shiftDay(today, 15)))
-      )
-        items.push({
-          id: `REMINDER:${r.topicId}`,
-          kind: 'NOTIFICATION',
-          severity: r.status === 'OVERDUE' ? 'OVERDUE' : 'WARNING',
-          sourceId: r.topicId,
-          title: r.title,
-          href: r.link ?? '/settings/task-notifications',
-          details: { message: r.message },
-        });
+    for (const r of reminders as Array<{
+      topicId: string;
+      entityType: string;
+      status: 'UPCOMING' | 'DUE' | 'OVERDUE';
+      title: string;
+      message: string;
+      dueAt?: Date | string | null;
+      unit?: 'DAYS' | 'HOURS';
+      link?: string;
+    }>) {
+      // A vehicle maintenance plan is not a vehicle document reminder.
+      if (['TASK', 'VEHICLE'].includes(r.entityType)) continue;
+      const dueOn = r.dueAt
+        ? r.unit === 'DAYS' ? new Date(r.dueAt).toISOString().slice(0, 10) : day(new Date(r.dueAt))
+        : undefined;
+      if (dueOn ? dueOn > shiftDay(today, 15) : r.status === 'UPCOMING') continue;
+      items.push({
+        id: `REMINDER:${r.topicId}`,
+        kind: 'NOTIFICATION',
+        severity: (dueOn ? dueOn < today : r.status === 'OVERDUE') ? 'OVERDUE' : 'WARNING',
+        sourceId: r.topicId,
+        title: r.title,
+        href: r.entityType === 'MAINTENANCE_ITEM' ? '/inventory/maintenance' : r.link ?? '/settings/task-notifications',
+        details: { message: r.message },
+        ...(dueOn ? { dueOn } : {}),
+      });
+    }
     const values = new Map(settings.map((s) => [s.key, s.value]));
     let schedule = values.get(WORK_SCHEDULE_KEY) ?? DEFAULT_WORK_SCHEDULE;
     validateWorkSchedule(schedule);

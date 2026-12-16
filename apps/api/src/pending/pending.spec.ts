@@ -253,9 +253,16 @@ it('uses both attendance channels and prior documented work, and skips unassigne
   };
   const result = await new PendingService(
     db as never,
-    { listReminders: async () => [] } as never,
+    { listReminders: async () => [
+      { topicId: 'vehicle-maintenance', entityType: 'MAINTENANCE_ITEM', entity: { type: 'VEHICLE' }, title: 'Mantenimiento camión QA', message: 'Faltan 5 h', status: 'DUE', unit: 'HOURS' },
+      { topicId: 'vehicle-soat-notification', entityType: 'VEHICLE', entity: { type: 'VEHICLE' }, title: 'SOAT duplicado', message: 'Vence pronto', status: 'DUE', unit: 'DAYS', dueAt: d('2026-12-20') },
+      { topicId: 'future-maintenance', entityType: 'MAINTENANCE_ITEM', title: 'Fuera de 15 días', message: 'Regla previa anticipaba más', status: 'DUE', unit: 'DAYS', dueAt: d('2027-01-02') },
+    ] } as never,
     {} as never,
   ).list(d('2026-12-16'));
+  expect(result.items.filter(item => item.kind === 'NOTIFICATION')).toEqual([
+    expect.objectContaining({ sourceId: 'vehicle-maintenance', href: '/inventory/maintenance' }),
+  ]);
   expect(
     result.items
       .filter((i) => i.kind === 'ATTENDANCE_MISSING_TWO_DAYS')
