@@ -228,6 +228,7 @@ export class WhatsappCustomerController {
   async photo(
     @Param('phone') phone: string,
     @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('download') download: string | undefined,
     @Res() res: Response,
   ) {
     await this.customers.assertCustomerPhone(phone);
@@ -236,11 +237,16 @@ export class WhatsappCustomerController {
     });
     if (!message?.mediaId) throw new NotFoundException('Foto no disponible');
     const file = await this.cloud.photo(message.mediaId);
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (download === '1') {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.attachment(`whatsapp-${id}.jpg`).type(file.mimetype).send(file.buffer);
+      return;
+    }
     const buffer = await sharp(file.buffer)
       .resize({ width: 900, withoutEnlargement: true })
       .jpeg({ quality: 72 })
       .toBuffer();
-    res.setHeader('Cache-Control', 'private, no-store');
     res.type('image/jpeg').send(buffer);
   }
 }

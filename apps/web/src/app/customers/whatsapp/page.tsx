@@ -1,6 +1,7 @@
 "use client";
 import { useCatalogOptions } from '@/components/catalog/CatalogOptionsProvider';
 import OfficeAttachment from "./OfficeAttachment";
+import WhatsappPhoto from "./WhatsappPhoto";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -27,7 +28,7 @@ import {
   IconRefresh,
   IconSearch,
 } from "@tabler/icons-react";
-import { api, apiBlob } from "@/lib/api";
+import { api } from "@/lib/api";
 import { getCurrentUserRole } from "@/lib/auth";
 import styles from "./whatsapp.module.css";
 import WhatsappAudio from "@/components/WhatsappAudio";
@@ -152,61 +153,6 @@ function RequestDetails({ draft }: { draft: Draft }) {
         </Text>
       ))}
     </Stack>
-  );
-}
-function Photo({ phone, id }: { phone: string; id: string }) {
-  const [url, setUrl] = useState<string | null>(null),
-    [error, setError] = useState(false),
-    [busy, setBusy] = useState(false);
-  const ref = useRef<string | null>(null);
-  useEffect(
-    () => () => {
-      if (ref.current) URL.revokeObjectURL(ref.current);
-    },
-    [],
-  );
-  async function open() {
-    setBusy(true);
-    setError(false);
-    try {
-      const blob = await apiBlob(
-        `/whatsapp-customers/${phone}/messages/${id}/photo`,
-      );
-      if (ref.current) URL.revokeObjectURL(ref.current);
-      const next = URL.createObjectURL(blob);
-      ref.current = next;
-      setUrl(next);
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <div>
-      {url ? (
-        <img
-          src={url}
-          alt="Foto enviada por el cliente"
-          className={styles.photo}
-        />
-      ) : (
-        <Button
-          size="xs"
-          variant="light"
-          loading={busy}
-          onClick={() => void open()}
-        >
-          Ver foto
-        </Button>
-      )}
-      {error && (
-        <Text size="xs" c="dimmed">
-          La foto no está disponible en WhatsApp. Solicita al cliente que la
-          reenvíe.
-        </Text>
-      )}
-    </div>
   );
 }
 export default function CustomerWhatsappPage() {
@@ -779,7 +725,11 @@ export default function CustomerWhatsappPage() {
                               />
                             )}
                             {message.type === "image" && (
-                              <Photo phone={detail.phone} id={message.id} />
+                              <WhatsappPhoto
+                                path={`/whatsapp-customers/${detail.phone}/messages/${message.id}/photo`}
+                                downloadPath={`/whatsapp-customers/${detail.phone}/messages/${message.id}/photo?download=1`}
+                                messageId={message.id}
+                              />
                             )}
                           </div>
                           {message.replyText && (
