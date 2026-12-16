@@ -1,5 +1,6 @@
-# Devoluciones y anexos
+# Inicio, inventario y pendientes
 
-Las devoluciones retroactivas ahora revisan también su efecto en devoluciones posteriores antes de confirmarse. Si hay un conflicto, el aviso muestra qué documentos y fechas requieren revisión.
-
-Los anexos con un historial pendiente de conciliación permiten consultar los demás equipos y muestran un subtotal parcial. Su PDF se identifica como borrador y el sistema impide presentarlo como listo para cobro.
+- Inicio conserva Vencimientos y Mis tareas, y suma un acceso rápido a Solicitudes.
+- Inventario reúne Bulk y Serial en su encabezado. Mantenimientos y Horómetros quedan juntos en el menú lateral.
+- Mi perfil centra sus secciones en el celular. Vehículos usa el fondo general de REV.
+- Oficina y Administración pueden abrir el listado de pendientes desde Vencimientos. Los movimientos nuevos con guía vencida programan un aviso interno de WhatsApp.

@@ -7,9 +7,9 @@ const page = read('../app/transport/vehicles/page.tsx');
 const css = read('../components/tables/GlassDataTable.module.css');
 const stat = read('../components/dashboard/StatCard.tsx');
 
-test('vehicles uses the approved shared glass surface and existing truck background', () => {
+test('vehicles uses the approved shared glass surface and inherits the app backdrop', () => {
   assert.match(page, /import glass from '\.\.\/\.\.\/employees\/directory\.module\.css'/);
-  assert.match(page, /<EmployeePageBackground src="\/employees\/transport-v1\.webp" variant="transport"/);
+  assert.doesNotMatch(page, /<EmployeePageBackground src="\/employees\/transport-v1\.webp" variant="transport"/);
   assert.match(page, /<Title order=\{1\} className=\{glass\.title\}>Vehículos<\/Title>/);
   assert.match(page, /<section className=\{glass\.surface\} aria-label="Flota de vehículos">/);
   assert.doesNotMatch(page, /PageHeaderCard/);

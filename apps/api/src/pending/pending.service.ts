@@ -288,7 +288,7 @@ export class PendingService {
     const [employees, attendance, notes, reports, readings, leaves] =
       await Promise.all([
         this.db.employee.findMany({
-          where: { active: true, payrollEnabled: true },
+          where: { active: true },
           select: {
             id: true,
             name: true,
@@ -348,6 +348,7 @@ export class PendingService {
           !notes.some(
             (n) =>
               n.employeeId === e.id &&
+              !n.sourceInvalidatedAt &&
               ['ABSENCE', 'MEDICAL_LEAVE', 'VACATION'].includes(n.type) &&
               n.date.toISOString().slice(0, 10) <= date &&
               (n.endDate ?? n.date).toISOString().slice(0, 10) >= date,

@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { PendingService } from './pending.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { DocumentsService } from '../documents/documents.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -165,6 +166,20 @@ const url = correctionTestDatabaseUrl(
         }),
       ).toBe(0);
       expect((await topics()).length).toBe(before);
+    });
+    it('reviews an active worker outside payroll only while both scheduled entries are missing', async () => {
+      const f = await setup();
+      const employee = await db.employee.create({ data: {
+        name: 'Operario QA asistencia', role: 'HEAVY_MACHINERY_OPERATOR', active: true,
+        payrollEnabled: false, createdAt: day('2026-09-01'),
+      } });
+      const source = new PendingService(db, { listReminders: async () => [] } as never, {} as never);
+      const alerts = async () => (await source.list(day('2026-12-16'))).items.filter(
+        item => item.sourceId === employee.id && item.kind === 'ATTENDANCE_MISSING_TWO_DAYS',
+      );
+      expect(await alerts()).toEqual([expect.objectContaining({ details: { dates: ['2026-12-15', '2026-12-14'], requiresReview: true } })]);
+      await db.worksiteAttendance.create({ data: { employeeId: employee.id, customerWorksiteId: f.sites[0].id, enteredAt: day('2026-12-15') } });
+      expect(await alerts()).toEqual([]);
     });
   },
 );

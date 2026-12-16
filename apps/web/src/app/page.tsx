@@ -10,6 +10,7 @@ import AttendanceCard from '@/components/dashboard/AttendanceCard';
 import ResponsiveShell from '@/components/ResponsiveShell';
 import EmployeePageBackground from '@/components/EmployeePageBackground';
 import { api } from '@/lib/api';
+import { isPendingExpiry, pendingDetails, pendingExpiryLabel, type PendingOverview } from '@/lib/pending-alerts';
 import { getCurrentUserRole, getCurrentUserSession, type AppRole } from '@/lib/auth';
 import styles from './home.module.css';
 import glass from './employees/directory.module.css';
@@ -121,6 +122,7 @@ export default function HomePage() {
   const role = getCurrentUserRole();
   const session = getCurrentUserSession();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [pending, setPending] = useState<PendingOverview | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [notifications, setNotifications] = useState<NotificationReminder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -145,13 +147,22 @@ export default function HomePage() {
     return () => { mounted = false; };
   }, []);
 
+  useEffect(() => {
+    if (role !== 'ADMIN' && role !== 'OFFICE') return;
+    const controller = new AbortController();
+    api<PendingOverview>('/pending', { signal: controller.signal, cache: 'no-store' }).then(result => {
+      if (Array.isArray(result.items)) setPending(result);
+    }).catch(() => { /* Retain the existing reminders during a rolling API deployment. */ });
+    return () => controller.abort();
+  }, [role]);
+
   const pendingVehicles = useMemo<PendingVehicle[]>(() => vehicles.flatMap((vehicle) => {
     if (vehicle.active === false) return [];
     const documents: PendingVehicle[] = [];
     const soatDays = daysUntil(vehicle.soatVigencia);
     const technicalDays = daysUntil(vehicle.tecnomecanicaVigencia);
-    if (soatDays !== null && soatDays <= 30) documents.push({ id: vehicle.id, plate: vehicle.plate, document: 'SOAT', days: soatDays });
-    if (technicalDays !== null && technicalDays <= 30) documents.push({ id: vehicle.id, plate: vehicle.plate, document: 'Tecnomecánica', days: technicalDays });
+    if (soatDays !== null && soatDays <= 15) documents.push({ id: vehicle.id, plate: vehicle.plate, document: 'SOAT', days: soatDays });
+    if (technicalDays !== null && technicalDays <= 15) documents.push({ id: vehicle.id, plate: vehicle.plate, document: 'Tecnomecánica', days: technicalDays });
     return documents;
   }).sort((a, b) => a.days - b.days), [vehicles]);
   const activeTasks = useMemo(
@@ -166,11 +177,24 @@ export default function HomePage() {
   };
   const entityNotification = notifications.find((item) => item.entity.type === (role === 'DRIVER' ? 'VEHICLE' : 'ASSET'));
 
+  const expiryItems = pending?.items.filter(isPendingExpiry) ?? [];
+  const legacyRows = role === 'OFFICE' && notifications.length
+    ? notifications.slice(0, 5).map(item => <ActionRow key={item.topicId} href="/notifications/deliveries" title={item.title} detail={item.message} meta={reminderMeta(item)} tone={item.status === 'OVERDUE' ? 'danger' : 'warning'} />)
+    : pendingVehicles.slice(0, 4).map(vehicle => <ActionRow key={`${vehicle.id}-${vehicle.document}`} href="/transport/vehicles" title={vehicle.plate} detail={vehicle.document} meta={vehicle.days < 0 ? `${Math.abs(vehicle.days)} días vencido` : `${vehicle.days} días`} tone={vehicle.days < 0 ? 'danger' : 'warning'} />);
+  const expiryRows = pending
+    ? expiryItems.slice(0, 5).map(item => <ActionRow key={item.id} href={item.href} title={item.title} detail={pendingDetails(item)} meta={pendingExpiryLabel(item, pending.asOf)} tone={item.severity === 'OVERDUE' ? 'danger' : 'warning'} />)
+    : legacyRows;
+  const expirySection = <Section title="Próximos vencimientos">
+    {expiryRows.length ? expiryRows : <EmptyRow>No hay vencimientos en los próximos 15 días.</EmptyRow>}
+    {pending && <ActionRow href="/pending" title="Ver todos los pendientes" />}
+  </Section>;
+
   const adminView = <div className={styles.adminGrid}>
     <AttendanceCard />
     <AnnexBillingCard />
     <QuickAccessSection />
-    <Section title="Próximos vencimientos">{pendingVehicles.length ? pendingVehicles.slice(0, 4).map((vehicle) => <ActionRow key={`${vehicle.id}-${vehicle.document}`} href="/transport/vehicles" title={vehicle.plate} detail={vehicle.document} meta={vehicle.days < 0 ? `${Math.abs(vehicle.days)} días vencido` : `${vehicle.days} días`} tone={vehicle.days < 0 ? 'danger' : 'warning'} />) : <EmptyRow>No hay vencimientos en los próximos 30 días.</EmptyRow>}</Section>
+    {expirySection}
+
     <Section title="Mis tareas">{myTasks.length ? myTasks.slice(0, 4).map((task) => <ActionRow key={task.id} href="/tasks" title={task.title} detail={task.description || undefined} meta={relativeDate(task.dueDate)} tone={task.priority === 'HIGH' ? 'warning' : 'default'} />) : <EmptyRow>No tienes tareas activas.</EmptyRow>}</Section>
   </div>;
 
@@ -178,7 +202,8 @@ export default function HomePage() {
     <AttendanceCard />
     <AnnexBillingCard office />
     <QuickAccessSection />
-    <Section title="Próximos vencimientos">{notifications.length ? notifications.slice(0, 5).map((item) => <ActionRow key={item.topicId} href="/notifications/deliveries" title={item.title} detail={item.message} meta={reminderMeta(item)} tone={item.status === 'OVERDUE' ? 'danger' : 'warning'} />) : pendingVehicles.length ? pendingVehicles.slice(0, 4).map(vehicle => <ActionRow key={`${vehicle.id}-${vehicle.document}`} href="/transport/vehicles" title={vehicle.plate} detail={vehicle.document} meta={vehicle.days < 0 ? `${Math.abs(vehicle.days)} días vencido` : `${vehicle.days} días`} tone={vehicle.days < 0 ? 'danger' : 'warning'} />) : <EmptyRow>No hay vencimientos próximos.</EmptyRow>}</Section>
+    {expirySection}
+
     <Section title="Mis tareas">{myTasks.length ? myTasks.slice(0, 5).map((task) => <ActionRow key={task.id} href="/tasks" title={task.title} detail={task.description || undefined} meta={relativeDate(task.dueDate)} />) : <EmptyRow>No tienes tareas activas.</EmptyRow>}</Section>
   </div>;
 
