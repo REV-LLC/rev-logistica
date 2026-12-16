@@ -1,3 +1,5 @@
+import { inventoryBusinessDay } from '../inventory/business-date-ledger-order';
+import { assertReturnHistory } from '../annexes/return-history-validation';
 import { documentCommercialSnapshots } from '../commercial-profiles/commercial-history';
 import { validateDeliveryFuel } from './document-delivery-fuel';
 import { allocateBulkReturnItems } from './bulk-return-allocation';
@@ -659,6 +661,7 @@ export class DocumentsService {
       },
       select: { id: true, status: true, consecutive: true },
     });
+    if (document.type === DocumentType.RETURN && document.customerWorksiteId) await assertReturnHistory(tx, document.customerWorksiteId, document.id);
     return {
       confirmed,
       warehouseIds: [...new Set([...items.map((item) => item.ownerWarehouseId), ...document.items.flatMap(item => item.sourceWarehouseId ? [item.sourceWarehouseId] : []), ...(document.warehouseId ? [document.warehouseId] : [])])],
@@ -689,7 +692,7 @@ export class DocumentsService {
     const parsed = normalizedDay
       ? new Date(`${normalizedDay}T12:00:00.000Z`)
       : new Date(raw);
-    if (Number.isNaN(parsed.getTime())) {
+    if (Number.isNaN(parsed.getTime()) || (normalizedDay && parsed.toISOString().slice(0, 10) !== normalizedDay)) {
       throw new BadRequestException(`${fieldName} inválida`);
     }
     return parsed;
@@ -829,6 +832,12 @@ export class DocumentsService {
     }
     const serializedIds = new Set<string>();
     const documentDate = this.parseDocumentDateFromNotes(payload.notes) ?? new Date();
+    const cutoffNote = payload.notes?.split('|').map(p => p.trim()).find(p => /^fecha corte:/i.test(p))?.split(':').slice(1).join(':').trim();
+    const directCutoff = payload.type === DocumentType.RETURN
+      ? this.parseBillingDate(payload.billingCutoffDate ?? cutoffNote, 'billingCutoffDate') : undefined;
+    if (directCutoff && inventoryBusinessDay(directCutoff) > inventoryBusinessDay(documentDate))
+      throw new BadRequestException('El corte comercial no puede ser posterior a la devolución física.');
+
     for (const item of payload.items) {
       if (payload.type === DocumentType.REMISSION && item.sourceWarehouseId && item.sourceWarehouseId !==
         (payload.inventorySourceMode === InventorySourceMode.OWNER_WAREHOUSES ? item.ownerWarehouseId : payload.warehouseId)) {
@@ -930,6 +939,15 @@ export class DocumentsService {
               await this.accessoryDocuments.apply(tx, composed, userId,
                 payload.inventorySourceMode === InventorySourceMode.OWNER_WAREHOUSES ? 'ON_SITE' : 'WAREHOUSE');
             }
+          }
+          if (directCutoff) {
+            if (!isDocumentCompositionV2(documentDate)) await tx.documentItem.createMany({data: payload.items.map(item => ({
+              documentId: created.id, skuId: item.skuId ?? null, assetId: item.assetId ?? null,
+              quantity: item.assetId ? null : item.quantity, condition: item.ownerWarehouseId,
+              billingCutoffDate: directCutoff, returnedAt: documentDate, billingStatus: DocumentItemBillingStatus.CLOSED,
+              billingUpdatedAt: new Date(), billingUpdatedBy: userId,
+            }))});
+            else await tx.documentItem.updateMany({where:{documentId:created.id},data:{billingCutoffDate:directCutoff,billingUpdatedAt:new Date(),billingUpdatedBy:userId}});
           }
           // Pre-cutover direct documents retain their original StockLedger-only representation.
           const common = { documentId: created.id, customerWorksiteId: payload.customerWorksiteId };
@@ -1599,6 +1617,7 @@ export class DocumentsService {
           type: true,
           status: true,
           docDate: true,
+          customerWorksiteId: true,
         },
       });
       if (!document) throw new NotFoundException('Document not found');
@@ -1652,8 +1671,9 @@ export class DocumentsService {
         },
       });
 
+      if (document.status === DocumentStatus.CONFIRMED && document.customerWorksiteId) await assertReturnHistory(tx, document.customerWorksiteId, documentId);
       return { updatedItem: updated, splitItem: null };
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   async applyDocumentItemsBillingCutoff(
@@ -1672,7 +1692,7 @@ export class DocumentsService {
     return this.prisma.$transaction(async (tx) => {
       const document = await tx.document.findUnique({
         where: { id: documentId },
-        select: { id: true, type: true },
+        select: { id: true, type: true, status: true, customerWorksiteId: true },
       });
       if (!document) throw new NotFoundException('Document not found');
       if(await tx.worksiteTransfer?.count({where:{OR:[{outboundDocumentId:document.id},{inboundDocumentId:document.id}]}}))throw new BadRequestException('Este documento pertenece a un traslado entre obras y se gestiona desde el historial de la obra.');
@@ -1716,11 +1736,12 @@ export class DocumentsService {
         },
       });
 
+      if (document.status === DocumentStatus.CONFIRMED && document.customerWorksiteId) await assertReturnHistory(tx, document.customerWorksiteId, documentId);
       return {
         updatedCount: openItems.count + closedItems.count,
         billingCutoffDate: cutoff,
       };
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   async listDocuments(params: {

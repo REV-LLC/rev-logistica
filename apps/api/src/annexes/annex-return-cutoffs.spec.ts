@@ -33,7 +33,7 @@ function movement(
   id: string,
   quantity: number,
   date: string,
-  items?: ReturnType<typeof item>[],
+  items?: Array<ReturnType<typeof item> & {id?: string; sourceDocumentItemId?: string}>,
 ): InventorySourceRow {
   return {
     id,
@@ -93,12 +93,9 @@ describe('documentary return billing cuts', () => {
   });
 
   it('rejects a cut before delivery instead of silently removing the rental', () => {
-    expect(() =>
-      prepared([
-        movement('d', -1, '2026-10-02'),
-        movement('r', 1, '2026-10-09', [item(1, '2026-09-30')]),
-      ]),
-    ).toThrow('anterior a la entrega');
+    const result = inventoryToAnnex([movement('d', -1, '2026-10-02'), movement('r', 1, '2026-10-09', [item(1, '2026-09-30')])], period);
+    expect(result.rentals).toEqual([]);
+    expect(result.issues[0].code).toBe('RETURN_ALLOCATION_REVIEW');
   });
 
   it('bills the 8th for a return on the 9th, preserving physical dates, quantities and area', () => {
@@ -189,12 +186,7 @@ describe('documentary return billing cuts', () => {
     expect(calculateAnnex(input).totals.rentalNet).toBe('3600.00');
     input.policy.includeReturnDay = false;
     expect(calculateAnnex(input).totals.rentalNet).toBe('3200.00');
-    expect(() =>
-      prepared([
-        movement('d', -4, '2026-10-01'),
-        movement('r', 4, '2026-10-09', [item(3, '2026-10-08')]),
-      ]),
-    ).toThrow('No se pueden relacionar');
+    expect(inventoryToAnnex([movement('d', -4, '2026-10-01'), movement('r', 4, '2026-10-09', [item(3, '2026-10-08')])], period).issues[0].code).toBe('RETURN_ALLOCATION_REVIEW');
   });
 
   it.each([
@@ -338,4 +330,43 @@ describe('documentary return billing cuts', () => {
       ]);
     },
   );
+});
+
+describe('retroactive history quarantine', () => {
+  const december = {from:'2026-12-01', to:'2026-12-15', through:'2026-12-15'};
+  const opening = () => ({...movement('CUTOVER', 5, '2026-07-29'), movementType:'ON_SITE'});
+  const history = () => [opening(), movement('DV019258', 2, '2026-07-31', [item(2,'2026-07-31')]), movement('RM019257', -2, '2026-08-04'), movement('DV019171', 4, '2026-08-04', [item(4,'2026-07-30')])];
+  it('quarantines the entire affected group and retains another SKU and owner without mutating rows', () => {
+    const rows = [...history(), {...movement('other-sku', -3, '2026-08-01'), sku: {...movement('x',-1,'2026-08-01').sku!,id:'other'}}, {...movement('other-owner', -2, '2026-08-01'),ownerWarehouseId:'different'}];
+    const before = JSON.stringify(rows);
+    const result = inventoryToAnnex(rows, december);
+    expect(JSON.stringify(rows)).toBe(before);
+    expect(result.rentals.map(r=>r.id)).toEqual(['other-sku','other-owner']);
+    expect(result.issues).toHaveLength(1);
+    expect(result.issues[0].code).toBe('RETURN_ALLOCATION_REVIEW');
+    expect(result.issues[0].message).toContain('DV019171');
+    expect(result.issues[0].message).toContain('DV019258');
+    expect(result.issues[0].message).toContain('2026-07-30');
+    expect(result.issues[0].message).toContain('2026-08-04');
+  });
+  it('accepts the control without the backdated return and a valid earlier commercial cutoff', () => {
+    const rows = history().filter(r=>r.id !== 'DV019258');
+    const result = inventoryToAnnex(rows, december);
+    expect(result.issues).toEqual([]);
+    expect(result.rentals).toHaveLength(2);
+    expect(result.rentals[0].returns[0].billingCutoffDate).toBe('2026-07-30');
+  });
+  it('preserves an explicit documentary source, even when FIFO would consume a different lot', () => {
+    const a=movement('a', -2,'2026-07-29',[{...item(2,null),id:'item-a'}]);
+    const b=movement('b', -2,'2026-08-04',[{...item(2,null),id:'item-b'}]);
+    const r=movement('r', 1,'2026-11-20',[{...item(1,'2026-11-20'),sourceDocumentItemId:'item-b'}]);
+    const result=inventoryToAnnex([a,b,r],december);
+    expect(result.issues).toEqual([]);
+    expect(result.rentals.find(l=>l.id==='a')!.returns).toEqual([]);
+    expect(result.rentals.find(l=>l.id==='b')!.returns[0].quantity).toBe('1');
+  });
+  it('accepts retroactivity when it does not invalidate later cutoffs', () => {
+    const rows=history(); rows[3]=movement('DV019171',4,'2026-08-04',[item(4,'2026-08-04')]);
+    expect(inventoryToAnnex(rows,december).issues).toEqual([]);
+  });
 });

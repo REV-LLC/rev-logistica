@@ -22,3 +22,7 @@ export function annexReviewNotices(issues: SourceIssue[], input: AnnexInput) {
   }
   return [...notices.values()];
 }
+
+export function annexIsIncomplete(issues: SourceIssue[]) {
+  return issues.some(i => ['RETURN_ALLOCATION_REVIEW', 'INVENTORY_REVIEW'].includes(i.code));
+}

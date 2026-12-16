@@ -309,6 +309,7 @@ export class AnnexSourceService {
                 condition: true,
                 quantity: true,
                 id: true,
+                sourceDocumentItemId: true,
                 continuesRental: true,
                 billingCutoffDate: true,
               },
@@ -424,7 +425,7 @@ export class AnnexSourceService {
     const commercial = await applyCommercialComposition(
       tx,
       source.rentals,
-      rows,
+      rows.filter(row => !source.issues.some(issue => ['INVENTORY_REVIEW', 'RETURN_ALLOCATION_REVIEW'].includes(issue.code) && issue.reference === `${row.assetId ?? row.sku?.id ?? row.id}:${row.ownerWarehouseId}`)),
       period,
       customerWorksiteId,
       history.map((h) => h.input),
@@ -623,10 +624,15 @@ export class AnnexSourceService {
     }
     if ((site.correctionVersion ?? 0) > 0)
       input.sourceCorrectionVersion = site.correctionVersion;
+    const calculated = calculateAnnex(input);
+    const incompleteGroups = source.issues.filter(i => ['RETURN_ALLOCATION_REVIEW', 'INVENTORY_REVIEW'].includes(i.code));
     return {
       site,
       input,
-      result: calculateAnnex(input),
+      result: { ...calculated,
+        calculationCompleteness: incompleteGroups.length ? 'PARTIAL' as const : 'COMPLETE' as const,
+        issues: [...calculated.issues, ...incompleteGroups.map(i => ({code:i.code, key:i.reference, message:i.message}))],
+      },
       sourceIssues: source.issues,
       ledgerCount: rows.length,
       ...(live

@@ -92,7 +92,7 @@ export class AnnexBillingOverviewService {
           result.set(key, {
             days: [...new Set(annex.lines.map((line) => line.date))],
             review: sourceIssues.some(
-              (issue) => issue.code === 'INVENTORY_REVIEW',
+              (issue) => ['INVENTORY_REVIEW', 'RETURN_ALLOCATION_REVIEW'].includes(issue.code),
             ),
           });
         } catch (error) {

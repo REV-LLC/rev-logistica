@@ -1,3 +1,4 @@
+jest.mock('../annexes/return-history-validation', () => ({assertReturnHistory: jest.fn().mockResolvedValue(undefined)}));
 import { DocumentType, MovementType } from '@prisma/client';
 import { InventoryService } from './inventory.service';
 

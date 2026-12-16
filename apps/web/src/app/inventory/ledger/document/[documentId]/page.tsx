@@ -1932,6 +1932,7 @@ export default function DocumentDetailPage() {
         centered
       >
         <Stack gap="sm">
+          <Text size="sm" c="dimmed">El corte comercial define el último día de cobro; la fecha física indica cuándo se recibió el equipo. Al guardar se valida el historial completo, incluidas devoluciones posteriores.</Text>
           <Text size="sm" fw={600}>
             {selectedBillingItem ? describeItem(selectedBillingItem) : '-'}
           </Text>

@@ -4,16 +4,25 @@ import { inventoryBusinessDay } from '../inventory/business-date-ledger-order';
 import type { InventorySourceRow } from './annex-inventory';
 
 /** Match documentary billing dates without changing the physical ledger or its order. */
-export function returnBillingSlices(rows: InventorySourceRow[]) {
+export function returnBillingSlices(
+  rows: InventorySourceRow[],
+  allRows = rows,
+) {
   const result = new Map<
     string,
-    Array<{ quantity: Prisma.Decimal; cutoff: string }>
+    Array<{
+      quantity: Prisma.Decimal;
+      cutoff: string;
+      sourceDocumentItemId?: string | null;
+    }>
   >();
   const groups = new Map<string, InventorySourceRow[]>();
   for (const row of rows) {
     if (
       !['IN', 'TRANSIT'].includes(row.movementType) ||
-      !row.document?.items?.some((i) => i.billingCutoffDate)
+      !row.document?.items?.some(
+        (i) => i.billingCutoffDate || i.sourceDocumentItemId,
+      )
     )
       continue;
     const key = `${row.document.id}:${row.assetId ?? row.sku?.id}:${row.ownerWarehouseId}`;
@@ -30,15 +39,17 @@ export function returnBillingSlices(rows: InventorySourceRow[]) {
           : !item.assetId && item.skuId === first.sku?.id) &&
         (!item.condition || item.condition === first.ownerWarehouseId),
     );
-    if (!items.some((i) => i.billingCutoffDate)) continue;
+    if (!items.some((i) => i.billingCutoffDate || i.sourceDocumentItemId))
+      continue;
     const byDate = new Map<string, Prisma.Decimal>();
     for (const item of items) {
       const cutoff = inventoryBusinessDay(
         item.billingCutoffDate ?? first.effectiveAt,
       );
+      const sliceKey = `${cutoff}|${item.sourceDocumentItemId ?? ''}`;
       byDate.set(
-        cutoff,
-        (byDate.get(cutoff) ?? new Prisma.Decimal(0)).plus(
+        sliceKey,
+        (byDate.get(sliceKey) ?? new Prisma.Decimal(0)).plus(
           item.assetId ? 1 : (item.quantity ?? 0),
         ),
       );
@@ -53,7 +64,7 @@ export function returnBillingSlices(rows: InventorySourceRow[]) {
     );
     const ambiguousOwner =
       items.some((i) => !i.condition) &&
-      rows.some(
+      allRows.some(
         (row) =>
           row.document?.id === first.document?.id &&
           row.ownerWarehouseId !== first.ownerWarehouseId &&
@@ -73,15 +84,26 @@ export function returnBillingSlices(rows: InventorySourceRow[]) {
     }
     const pending = [...byDate]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([cutoff, quantity]) => ({ cutoff, quantity }));
+      .map(([key, quantity]) => {
+        const [cutoff, source] = key.split('|');
+        return { cutoff, quantity, sourceDocumentItemId: source || undefined };
+      });
     for (const row of group) {
       let remaining = row.quantity;
-      const slices: Array<{ quantity: Prisma.Decimal; cutoff: string }> = [];
+      const slices: Array<{
+        quantity: Prisma.Decimal;
+        cutoff: string;
+        sourceDocumentItemId?: string | null;
+      }> = [];
       for (const entry of pending) {
         if (remaining.isZero()) break;
         const quantity = Prisma.Decimal.min(remaining, entry.quantity);
         if (quantity.isZero()) continue;
-        slices.push({ quantity, cutoff: entry.cutoff });
+        slices.push({
+          quantity,
+          cutoff: entry.cutoff,
+          sourceDocumentItemId: entry.sourceDocumentItemId,
+        });
         entry.quantity = entry.quantity.minus(quantity);
         remaining = remaining.minus(quantity);
       }

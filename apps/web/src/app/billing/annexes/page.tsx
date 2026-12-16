@@ -36,7 +36,7 @@ import {
   IconAlertTriangle,
 } from "@tabler/icons-react";
 import { isDailyAnnex } from "@/lib/annex-daily-scope";
-import { annexReviewNotices } from "@/lib/annex-review";
+import { annexIsIncomplete, annexReviewNotices } from "@/lib/annex-review";
 import { annexAmounts } from "@/lib/annex-totals";
 import AnnexSheet from "./annex-sheet";
 import AnnexTransport from "./annex-transport";
@@ -140,6 +140,7 @@ export default function AnnexesPage() {
     setSelectorOpen(!hasInput);
   }, [hasInput]);
   const [issues, setIssues] = useState<SourceIssue[]>([]);
+  const incomplete = annexIsIncomplete(issues);
   const [revision, setRevision] = useState(0),
     [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false),
@@ -503,6 +504,7 @@ export default function AnnexesPage() {
     setError(null);
     setMessage(null);
     try {
+      if (save && incomplete) throw new Error("Anexo parcial: concilia las devoluciones antes de guardar o facturar.");
       if (save) {
         const draft =
           historicalOnly && openedDraft && selectedInvoice
@@ -701,7 +703,7 @@ export default function AnnexesPage() {
             {!editing && !invoiceNumber && (!historicalOnly || openedDraft) && (
               <Button
                 size="xs"
-                disabled={busy || printing || !result || !!liveError}
+                disabled={busy || printing || !result || !!liveError || incomplete}
                 onClick={() => {
                   stopRefresh.current?.();
                   setInvoiceTag("");
@@ -903,7 +905,7 @@ export default function AnnexesPage() {
                             aria-label="Guardar anexo"
                             variant="light"
                             loading={busy}
-                            disabled={historicalOnly || printing}
+                            disabled={historicalOnly || printing || incomplete}
                             onClick={openSave}
                           >
                             <IconDeviceFloppy size={20} />
@@ -986,7 +988,7 @@ export default function AnnexesPage() {
                       aria-label="Compartir anexo"
                       variant="light"
                       disabled={
-                        historicalOnly ||
+                        incomplete || historicalOnly ||
                         editing ||
                         busy ||
                         printing ||
@@ -1000,6 +1002,7 @@ export default function AnnexesPage() {
                         setError(null);
                         try {
                           const current = await consult();
+                          if (annexIsIncomplete(current.sourceIssues)) throw new Error("Anexo parcial: concilia las devoluciones antes de compartir.");
                           setSendData({
                             input: current.input,
                             result: current.result,
@@ -1274,6 +1277,7 @@ export default function AnnexesPage() {
                 </Collapse>
               </Stack>
             ) : null}
+            {incomplete && <Alert color="red" title="Subtotal parcial · conciliación pendiente">Se excluyó el grupo con asignaciones no confiables. El importe pendiente es desconocido; este cálculo no está listo para cobrar. Revisa los documentos y fechas en los avisos antes de guardar, facturar o compartir.</Alert>}
             {result ? (
               <div className={glassStyles.summaryLayout}>
                 <div>
@@ -1288,7 +1292,7 @@ export default function AnnexesPage() {
                 </div>
                 <Paper withBorder p="md" className={glassStyles.summary}>
                   <Title order={3} ta="right">
-                    Alquiler calculado
+                    {incomplete ? "Alquiler parcial calculado" : "Alquiler calculado"}
                   </Title>
                   <dl className={glassStyles.amounts}>
                     <div>
@@ -1300,7 +1304,7 @@ export default function AnnexesPage() {
                       <dd>− {money(result.totals.rentalDiscount)}</dd>
                     </div>
                     <div>
-                      <dt>Subtotal</dt>
+                      <dt>{incomplete ? "Subtotal parcial" : "Subtotal"}</dt>
                       <dd>{money(taxTotals!.subtotal)}</dd>
                     </div>
                     <div>
@@ -1327,7 +1331,7 @@ export default function AnnexesPage() {
                       <dd>{money(taxTotals!.vat)}</dd>
                     </div>
                     <div className={glassStyles.grandTotal}>
-                      <dt>Total a pagar</dt>
+                      <dt>{incomplete ? "Importe parcial · no cobrar" : "Total a pagar"}</dt>
                       <dd>{money(taxTotals!.total)}</dd>
                     </div>
                   </dl>

@@ -125,3 +125,14 @@ test('print and download identify the numeric consultation before saving', async
     assert.ok(pdf.text.includes('ANEXO DE ALQUILER 001111'));
   }
 });
+
+test('incomplete inventory prints partial watermark and reconciliation documents instead of a payable total', async()=>{
+ const data=fixture();data.issues=[{code:'RETURN_ALLOCATION_REVIEW',reference:'sku:owner',message:'DV019171 corte 2026-07-30 incompatible con entrega RM019257 2026-08-04; revisar DV019258.'}];
+ const pdf=await inspect(await createAnnexPdf(data));
+ assert.ok(pdf.text.includes('BORRADOR PARCIAL'));
+ assert.ok(pdf.text.includes('CONCILIACION PENDIENTE'));
+ assert.ok(pdf.text.includes('DV019171'));
+ assert.ok(pdf.text.includes('DV019258'));
+ assert.ok(pdf.text.includes('PARCIAL - NO COBRAR'));
+ assert.ok(!pdf.text.includes('TOTAL A PAGAR'));
+});

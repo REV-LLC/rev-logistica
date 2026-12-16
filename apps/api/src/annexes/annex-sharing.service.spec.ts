@@ -1,3 +1,5 @@
+jest.mock('./annex-source.service', () => ({AnnexSourceService: jest.fn().mockImplementation(() => ({prepare: jest.fn().mockResolvedValue({sourceIssues: []})}))}));
+import { AnnexSourceService } from './annex-source.service';
 import { AnnexSharingService } from './annex-sharing.service';
 const id = '00000000-0000-4000-8000-000000000001';
 const site = {
@@ -189,4 +191,11 @@ it('rejects missing worksites', async () => {
   const { service, prisma } = setup();
   prisma.customerWorksite.findUnique.mockResolvedValueOnce(null as never);
   await expect(service.recipients(id)).rejects.toThrow('Obra no encontrada');
+});
+
+it('blocks partial annex sharing before any provider or idempotent dispatch', async()=>{
+ (AnnexSourceService as unknown as jest.Mock).mockImplementationOnce(()=>({prepare:async()=>({sourceIssues:[{code:'RETURN_ALLOCATION_REVIEW'}]})}));
+ const {service,transport,mail,idempotency}=setup();
+ await expect(service.send(id,body,file,'user')).rejects.toThrow('Anexo parcial');
+ expect(transport.sendWhatsappPdf).not.toHaveBeenCalled();expect(mail.sendMail).not.toHaveBeenCalled();expect(idempotency.execute).not.toHaveBeenCalled();
 });

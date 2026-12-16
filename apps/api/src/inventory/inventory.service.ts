@@ -1,3 +1,4 @@
+import { assertReturnHistory } from '../annexes/return-history-validation';
 import { deleteInventoryCacheKeys, inventoryCorrectionCacheSuffix } from './inventory-cache';
 import {
   BadRequestException,
@@ -161,7 +162,7 @@ export class InventoryService {
     execute: (tx: Prisma.TransactionClient) => Promise<T>,
     transaction?: Prisma.TransactionClient,
   ): Promise<T> {
-    return transaction ? execute(transaction) : this.prisma.$transaction(execute);
+    return transaction ? execute(transaction) : this.prisma.$transaction(execute, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   private async assertDocumentExists(
@@ -1563,6 +1564,7 @@ export class InventoryService {
       if (serialIds.length) {
         await tx.asset.updateMany({ where: { id: { in: serialIds } }, data: { warehouseCurrentId: null } });
       }
+      await assertReturnHistory(tx, payload.customerWorksiteId, payload.documentId);
       return { count: created.length, ids: created.map((row) => row.id) };
     }, transaction);
     if (!transaction) await this.invalidateInventoryCache({ customerWorksiteId: payload.customerWorksiteId });
@@ -1752,6 +1754,8 @@ export class InventoryService {
         await Promise.all(assetUpdates);
       }
 
+      if (payload.documentId && payload.customerWorksiteId && refDocumentType === DocumentType.RETURN)
+        await assertReturnHistory(tx, payload.customerWorksiteId, payload.documentId);
       return {
         count: created.length,
         ids: created.map((entry) => entry.id),

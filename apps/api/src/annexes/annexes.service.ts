@@ -1,3 +1,4 @@
+import { incompleteAnnex, returnHistoryIssues } from './return-history-validation';
 import { assertDailyAnnex } from './annex-daily-scope';
 import { validateWorksiteRates } from './annex-customer-pricing';
 import {
@@ -36,7 +37,7 @@ const saveSchema = z
           .object({
             code: z.string().max(100),
             reference: z.string().max(200),
-            message: z.string().max(500),
+            message: z.string().max(2000),
           })
           .strict(),
       )
@@ -254,9 +255,10 @@ export class AnnexesService {
       throw new BadRequestException('Número de factura o versión inválidos.');
     const { expectedRevision, invoiceNumber } = parsed.data;
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(
+      const sites = await tx.$queryRaw<Array<{id:string}>>(
         Prisma.sql`SELECT s.id FROM "CustomerWorksite" s JOIN "AnnexDraft" d ON d."customerWorksiteId"=s.id WHERE d.id=${id} FOR UPDATE OF s`,
       );
+      if (sites[0] && (await returnHistoryIssues(tx, sites[0].id)).length) throw new BadRequestException('Anexo parcial: revisa el historial de devoluciones antes de asignar una factura.');
       const claimed = await tx.annexDraft.updateMany({
         where: { id, revision: expectedRevision },
         data: { revision: { increment: 1 } },
@@ -270,6 +272,7 @@ export class AnnexesService {
           draftId_revision: { draftId: id, revision: expectedRevision },
         },
       });
+      if (incompleteAnnex((previous.sourceIssues ?? []) as Array<{code: string}>)) throw new BadRequestException('Anexo parcial: concilia las devoluciones antes de asignar una factura.');
       if (previous.invoiceNumber)
         throw new ConflictException('El anexo ya tiene una factura asignada.');
       await tx.annexDraftRevision.create({
@@ -289,7 +292,7 @@ export class AnnexesService {
         where: { id },
         include: { revisions: { orderBy: { revision: 'desc' }, take: 1 } },
       });
-    });
+    }, {isolationLevel: Prisma.TransactionIsolationLevel.Serializable});
   }
   async save(value: unknown, userId: string) {
     const parsed = saveSchema.safeParse(value);
@@ -315,6 +318,8 @@ export class AnnexesService {
       `);
       if (!site.length) throw new NotFoundException('Obra no encontrada');
       if ((site[0].correctionVersion ?? 0) !== (input.sourceCorrectionVersion ?? 0)) throw new ConflictException('El historial de esta obra fue corregido. Actualiza el anexo en vivo y revisa sus cambios antes de guardar.');
+      const allocationIssues = await returnHistoryIssues(tx, customerWorksiteId);
+      if (incompleteAnnex(sourceIssues) || allocationIssues.length) throw new BadRequestException('Anexo parcial: hay asignaciones de devolución pendientes de conciliación. Revisa los avisos; no se puede guardar ni facturar como un corte definitivo.');
       // Consultation token is transport metadata, not part of an immutable commercial snapshot.
       delete input.sourceCorrectionVersion;
       const employeeIds = [
@@ -538,7 +543,7 @@ export class AnnexesService {
         });
       }
       return { ...draft, revisions: [saved], sourceCorrectionVersion: site[0].correctionVersion ?? 0 };
-    }, { timeout: 30000 });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 });
     await this.losses.invalidate(customerWorksiteId, (input.additionalCharges ?? []).flatMap(charge => charge.inventoryLoss ? [charge.inventoryLoss.ownerWarehouseId] : []));
     return savedDraft;
   }
