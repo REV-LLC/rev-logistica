@@ -1,0 +1,13 @@
+.photo {
+  display: block;
+  max-width: 100%;
+  max-height: 350px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+@media (max-width: 48em) {
+  .action {
+    min-height: 44px;
+  }
+}

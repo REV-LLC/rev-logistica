@@ -3,6 +3,7 @@ import { WhatsappCustomerProfilesService } from './whatsapp-customer-profiles.se
 import { INestApplication, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import sharp from 'sharp';
 import { WhatsappCustomerController } from './whatsapp-customer.controller';
 import { WhatsappCustomerService } from './whatsapp-customer.service';
 import { WhatsappCloudService } from './whatsapp-cloud.service';
@@ -10,6 +11,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 describe('Customer chat access', () => {
   let app: INestApplication;
+  const photoId = '11111111-2222-4333-8444-555555555555';
+  const phone = '573001234567';
+  const photoPath = `/whatsapp-customers/${phone}/messages/${photoId}/photo`;
+  const cloud = { photo: jest.fn() };
+  const inbound = { findFirst: jest.fn() };
   const service = {
     list: jest.fn().mockResolvedValue({ chats: [] }),
     detail: jest.fn().mockResolvedValue({}),
@@ -39,8 +45,8 @@ describe('Customer chat access', () => {
             save: jest.fn().mockResolvedValue({ saved: true }),
           },
         },
-        { provide: WhatsappCloudService, useValue: {} },
-        { provide: PrismaService, useValue: {} },
+        { provide: WhatsappCloudService, useValue: cloud },
+        { provide: PrismaService, useValue: { whatsappInboundMessage: inbound } },
       ],
     })
       .overrideGuard(JwtAuthGuard)
@@ -86,7 +92,8 @@ describe('Customer chat access', () => {
       for (const path of [
         '/whatsapp-customers',
         '/whatsapp-customers/573001234567',
-        '/whatsapp-customers/573001234567/messages/11111111-2222-4333-8444-555555555555/photo',
+        photoPath,
+        `${photoPath}?download=1`,
       ])
         await request(app.getHttpServer())
           .get(path)
@@ -99,6 +106,45 @@ describe('Customer chat access', () => {
         .expect(403);
     },
   );
+  it('downloads the full-size validated image while keeping the chat preview small', async () => {
+    const buffer = await sharp({
+      create: { width: 1800, height: 1000, channels: 3, background: '#246075' },
+    }).jpeg().toBuffer();
+    inbound.findFirst.mockResolvedValue({ mediaId: '123456' });
+    cloud.photo.mockResolvedValue({ buffer, mimetype: 'image/jpeg' });
+
+    const download = await request(app.getHttpServer())
+      .get(`${photoPath}?download=1`)
+      .set('x-role', 'OFFICE')
+      .expect('Content-Type', /image\/jpeg/)
+      .expect('Cache-Control', 'private, no-store')
+      .expect('Content-Disposition', `attachment; filename="whatsapp-${photoId}.jpg"`)
+      .expect(200);
+    expect(download.body).toEqual(buffer);
+    expect(inbound.findFirst).toHaveBeenCalledWith({
+      where: { id: photoId, phone, employeeId: null, type: 'image' },
+    });
+    expect(cloud.photo).toHaveBeenCalledWith('123456');
+
+    const preview = await request(app.getHttpServer())
+      .get(photoPath)
+      .set('x-role', 'OFFICE')
+      .expect(200);
+    expect((await sharp(preview.body).metadata()).width).toBe(900);
+    expect(preview.headers['content-disposition']).toBeUndefined();
+  });
+
+  it('does not fetch media for a photo outside the requested conversation or a missing photo', async () => {
+    inbound.findFirst.mockResolvedValueOnce(null);
+    cloud.photo.mockClear();
+    await request(app.getHttpServer())
+      .get(`${photoPath.replace(phone, '573009876543')}?download=1`)
+      .set('x-role', 'ADMIN')
+      .expect(404);
+    expect(cloud.photo).not.toHaveBeenCalled();
+    await request(app.getHttpServer()).get(`${photoPath}?download=1`).expect(401);
+  });
+
   it.each(['ADMIN', 'OFFICE'])(
     'lets %s explicitly link a validated contact profile',
     async (role) => {

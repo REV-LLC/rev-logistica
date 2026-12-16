@@ -19,7 +19,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { IconCalendarDue, IconBell, IconCar, IconFileDescription, IconPlus, IconSteeringWheel, IconTool, IconTruck, IconUserCheck } from '@tabler/icons-react';
+import { IconBell, IconCar, IconPlus, IconSteeringWheel, IconTool } from '@tabler/icons-react';
 import FileAttachmentsPanel from '@/components/FileAttachmentsPanel';
 import EntityDataTable from '@/components/tables/EntityDataTable';
 import type { DataTableColumn } from '@/components/tables/table.types';
@@ -27,7 +27,6 @@ import { useClientTableData } from '@/components/tables/useClientTableData';
 import MaintenancePanel from '@/components/maintenance/MaintenancePanel';
 import EntityNotificationManager from '@/components/notifications/EntityNotificationManager';
 import NotificationRecipientsEditor from '@/components/notifications/NotificationRecipientsEditor';
-import StatCard from '@/components/dashboard/StatCard';
 import glass from '../../employees/directory.module.css';
 import styles from './vehicles.module.css';
 import tableGlass from '@/components/tables/GlassDataTable.module.css';
@@ -297,24 +296,6 @@ export default function VehiclesPage() {
     loadVehicles();
   }, []);
 
-  const metrics = useMemo(() => {
-    const withDrivers = vehicles.filter((vehicle) => vehicle.drivers.length > 0).length;
-    const soatSoon = vehicles.filter((vehicle) => {
-      const days = daysUntil(vehicle.soatVigencia);
-      return days !== null && days <= 30;
-    }).length;
-    const technoSoon = vehicles.filter((vehicle) => {
-      const days = daysUntil(vehicle.tecnomecanicaVigencia);
-      return days !== null && days <= 30;
-    }).length;
-    return {
-      total: vehicles.length,
-      withDrivers,
-      soatSoon,
-      technoSoon,
-    };
-  }, [vehicles]);
-
   const startCreate = () => {
     setEditing(null);
     setFormError(null);
@@ -526,41 +507,6 @@ export default function VehiclesPage() {
 
         <section className={glass.surface} aria-label="Flota de vehículos">
           <Stack gap="lg">
-          <SimpleGrid cols={{ base: 1, sm: 2, xl: 4 }} spacing="md" visibleFrom="md" className={styles.metrics}>
-            <StatCard
-              variant="glass"
-              label="Total"
-              value={String(metrics.total)}
-              hint="Vehículos registrados"
-              color="orange"
-              icon={<IconTruck size={20} />}
-            />
-            <StatCard
-              variant="glass"
-              label="Con conductor"
-              value={String(metrics.withDrivers)}
-              hint="Asignaciones activas"
-              color="blue"
-              icon={<IconUserCheck size={20} />}
-            />
-            <StatCard
-              variant="glass"
-              label="SOAT próximo"
-              value={String(metrics.soatSoon)}
-              hint="Vence en 30 días o menos"
-              color="red"
-              icon={<IconFileDescription size={20} />}
-            />
-            <StatCard
-              variant="glass"
-              label="Tecnomecánica próxima"
-              value={String(metrics.technoSoon)}
-              hint="Vence en 30 días o menos"
-              color="grape"
-              icon={<IconCalendarDue size={20} />}
-            />
-          </SimpleGrid>
-
         {error ? (
           <Alert color="red" variant="light" title="No se pudo completar la carga">
             {error}

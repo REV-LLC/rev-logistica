@@ -151,7 +151,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17-alpine
+        # Docker Official Images on ECR avoid shared Docker Hub pull limits.
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_USER: corrections
           POSTGRES_PASSWORD: qa-correction-only

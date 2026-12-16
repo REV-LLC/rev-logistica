@@ -26,7 +26,13 @@ test('glass statistics are opt-in and preserve the default appearance in other m
   assert.match(stat, /if \(variant === 'glass'\) \{\s*return <Box data-stat-variant="glass">\{content\}<\/Box>/);
   assert.match(stat, /<Paper\s+withBorder\s+radius="lg"\s+p="lg"/);
   assert.doesNotMatch(stat, /p=\{variant === 'glass' \? 0/);
-  assert.equal((page.match(/variant="glass"/g) ?? []).length, 4);
+});
+
+test('vehicles shows the fleet table without the metrics bar', () => {
+  assert.doesNotMatch(page, /StatCard|SOAT próximo|Tecnomecánica próxima/);
+  assert.match(page, /<EntityDataTable/);
+  assert.match(page, /SOAT: \{soatStatus\.label\}/);
+  assert.match(page, /Tecno: \{technoStatus\.label\}/);
 });
 
 test('vehicle table styling is transparent and scoped away from shared modals', () => {
