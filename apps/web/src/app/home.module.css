@@ -47,3 +47,11 @@
 .billingCard[data-office='true'] { grid-column: 1 / -1; min-height: 240px; justify-content: space-between; }
 .billingStats { display: flex; align-items: center; gap: 1.2rem; }
 .billingStats > strong { font-size: clamp(2.5rem,5vw,4rem); color: #ffda91; line-height: 1; }
+
+.quickAccessGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; padding-top: 1rem; }
+.quickAccessButton, .quickAccessSpace { min-width: 0; min-height: 100px; border: 1px solid rgb(255 255 255 / 16%); border-radius: 12px; }
+.quickAccessButton { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .65rem; padding: .75rem; color: var(--ink); background: rgb(255 255 255 / 8%); text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+.quickAccessButton:hover { background: rgb(255 255 255 / 15%); }
+.quickAccessButton:focus-visible { outline: 2px solid #a6d5ff; outline-offset: 3px; }
+.quickAccessSpace { border-style: dashed; border-color: rgb(255 255 255 / 8%); }
+@media (max-width: 48em) { .quickAccessGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

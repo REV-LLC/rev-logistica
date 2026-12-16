@@ -20,7 +20,6 @@ import {
   Title,
 } from '@mantine/core';
 import { IconCalendarDue, IconBell, IconCar, IconFileDescription, IconPlus, IconSteeringWheel, IconTool, IconTruck, IconUserCheck } from '@tabler/icons-react';
-import EmployeePageBackground from '@/components/EmployeePageBackground';
 import FileAttachmentsPanel from '@/components/FileAttachmentsPanel';
 import EntityDataTable from '@/components/tables/EntityDataTable';
 import type { DataTableColumn } from '@/components/tables/table.types';
@@ -512,7 +511,6 @@ export default function VehiclesPage() {
 
   return (
     <Container size="xl" py="xl" className={`${glass.page} ${styles.page}`} data-page-loading={loading && vehicles.length === 0 ? 'true' : undefined}>
-      <EmployeePageBackground src="/employees/transport-v1.webp" variant="transport" />
       <Stack gap="lg">
         <Group data-page-heading-glass justify="space-between" align="flex-start" wrap="wrap" gap="md">
           <div>
