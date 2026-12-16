@@ -53,6 +53,12 @@ export class SettingsService {
   }
 
   private validate(key: string, value: unknown) {
+    if (key === 'pending.guide_alert_hector_user_id' && value !== '' && (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))) throw new BadRequestException('Selecciona el UUID del usuario de Héctor');
+    if (key === 'pending.holiday_calendar') {
+      const calendar = value as {year?:unknown;dates?:unknown}|null;
+      if (!calendar || typeof calendar!=='object' || Array.isArray(calendar) || Object.keys(calendar).some(k=>k!=='year'&&k!=='dates') || !Number.isInteger(calendar.year) || !Array.isArray(calendar.dates) || calendar.dates.length>366 || (calendar.year===0 && calendar.dates.length) || (calendar.year!==0 && (Number(calendar.year)<1900||Number(calendar.year)>9999)) || calendar.dates.some((d:unknown)=>typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d)||!d.startsWith(`${calendar.year}-`)||Number.isNaN(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d)) throw new BadRequestException('Indica el año y fechas civiles válidas para los descansos adicionales');
+      return;
+    }
     if (key === WORK_SCHEDULE_KEY) {
       validateWorkSchedule(value);
       return;

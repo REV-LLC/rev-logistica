@@ -1,3 +1,4 @@
+import { PendingModule } from './pending/pending.module';
 import { TrackingModule } from './tracking/tracking.module';
 import { CommercialProfilesModule } from './commercial-profiles/commercial-profiles.module';
 import { AnnexesModule } from './annexes/annexes.module';
@@ -81,6 +82,7 @@ import { EmployeePortalModule } from './employee-portal/employee-portal.module';
     BackupsModule,
     MaintenanceModule,
     NotificationsModule,
+    PendingModule,
     MobilityGuidesModule,
     ProviderReturnsModule,
     ProviderPickupsModule,

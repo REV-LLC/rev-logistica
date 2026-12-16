@@ -1,3 +1,4 @@
+import { queueExpiredGuideMovement } from '../pending/guide-movement-outbox';
 import {
   BadRequestException,
   ConflictException,
@@ -380,6 +381,13 @@ export class WorksiteTransfersService {
       const pdfs: Array<{ id: string; documentId?: string | null }> = [];
       for (const file of staged)
         pdfs.push(await this.pdf.publishTransfer(tx, file, id, userId));
+      if (plan.preview.mode === 'PHYSICAL') {
+        // A later receipt does not post the outbound movement a second time.
+        for (const document of plan.preview.documents) {
+          if (r.phase === 'RECEIVE' && document.kind !== 'REMISSION') continue;
+          await queueExpiredGuideMovement(tx, document.id, userId);
+        }
+      }
       await tx.inventoryCorrectionEpoch.upsert({
         where: { id: 'global' },
         create: { id: 'global', version: 1 },

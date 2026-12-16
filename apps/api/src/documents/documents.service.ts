@@ -1,3 +1,4 @@
+import { queueExpiredGuideMovement } from '../pending/guide-movement-outbox';
 import { inventoryBusinessDay } from '../inventory/business-date-ledger-order';
 import { assertReturnHistory } from '../annexes/return-history-validation';
 import { documentCommercialSnapshots } from '../commercial-profiles/commercial-history';
@@ -662,6 +663,7 @@ export class DocumentsService {
       select: { id: true, status: true, consecutive: true },
     });
     if (document.type === DocumentType.RETURN && document.customerWorksiteId) await assertReturnHistory(tx, document.customerWorksiteId, document.id);
+    await queueExpiredGuideMovement(tx, document.id,userId);
     return {
       confirmed,
       warehouseIds: [...new Set([...items.map((item) => item.ownerWarehouseId), ...document.items.flatMap(item => item.sourceWarehouseId ? [item.sourceWarehouseId] : []), ...(document.warehouseId ? [document.warehouseId] : [])])],
@@ -965,6 +967,7 @@ export class DocumentsService {
               await this.inventoryService.moveIn({ ...common, warehouseId: payload.warehouseId!, items: ownReturnItems }, userId, tx);
             }
           }
+          await queueExpiredGuideMovement(tx, created.id,userId);
           return created;
         }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 5000, timeout: 30000 });
 
