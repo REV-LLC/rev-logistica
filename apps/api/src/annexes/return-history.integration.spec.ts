@@ -295,5 +295,12 @@ const url = correctionTestDatabaseUrl(
         await db.annexDraftRevision.count({ where: { draftId: saved.id } }),
       ).toBe(1);
     });
+    it('includes imported serial history even when only the original ledger also stores a SKU',async()=>{
+      f=await createCorrectionFlowFixture(db,true,day('2026-07-29'));
+      await db.stockLedger.update({where:{id:f.ledger.id},data:{skuId:f.skus[0].id}});
+      const doc=await db.document.create({data:{type:'RETURN',status:'CONFIRMED',docDate:day('2026-08-04'),customerWorksiteId:f.sites[0].id,createdBy:f.actor.id}});
+      await db.stockLedger.create({data:{movementType:'IN',quantity:1,assetId:f.assets[0].id,ownerWarehouseId:f.warehouse.id,customerWorksiteId:f.sites[0].id,warehouseId:f.warehouse.id,refDocumentId:doc.id,refDocumentType:'RETURN',effectiveAt:day('2026-08-04'),createdBy:f.actor.id}});
+      expect(await returnHistoryIssues(db,f.sites[0].id,doc.id)).toEqual([]);
+    });
   },
 );

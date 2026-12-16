@@ -36,7 +36,7 @@ export async function returnHistoryIssues(
         ? {
             OR: touched.map((r) => ({
               assetId: r.assetId,
-              skuId: r.skuId,
+              ...(!r.assetId ? { skuId: r.skuId } : {}),
               ownerWarehouseId: r.ownerWarehouseId,
             })),
           }
