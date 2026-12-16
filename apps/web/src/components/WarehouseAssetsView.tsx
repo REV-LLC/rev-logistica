@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import WarehouseInventoryHeader from './WarehouseInventoryHeader';
 import { Alert, Button, Menu, TextInput } from '@mantine/core';
 import {
   IconArrowsSort,
@@ -167,6 +168,7 @@ export default function WarehouseAssetsView({
   deletingId,
   error,
   catalog = false,
+  headerControl,
 }: {
   items: WarehouseAssetItem[];
   warehouseName: string;
@@ -177,6 +179,7 @@ export default function WarehouseAssetsView({
   deletingId?: string | null;
   error?: string | null;
   catalog?: boolean;
+  headerControl?: ReactNode;
 }) {
   const [filter, setFilter] = useState<EquipmentFilter>('ALL');
   const [order, setOrder] = useState<AssetOrder>('NAME');
@@ -259,7 +262,7 @@ export default function WarehouseAssetsView({
 
   return (
     <section className={`${classes.page} ${catalog ? classes.catalogPage : ''}`}>
-      <header className={classes.header}>
+      {headerControl ? <WarehouseInventoryHeader control={headerControl} warehouseName={warehouseName} count={`${items.length} ${items.length === 1 ? 'equipo' : 'equipos'}`} /> : <header className={classes.header}>
         <div>
           <h1 className={classes.title}>{warehouseType === 'OWN' ? 'Equipos propios' : 'Equipos del proveedor'}</h1>
           <div className={classes.subtitle}>
@@ -277,7 +280,7 @@ export default function WarehouseAssetsView({
           <IconBuildingWarehouse size={19} stroke={2} />
           {warehouseType === 'OWN' ? 'Bodega propia' : 'Bodega proveedora'}
         </div>
-      </header>
+      </header>}
 
       <div className={classes.toolbar}>
         <DataTableToolbar mb={0} controlsStyle={{ flex: '1 1 100%' }}>

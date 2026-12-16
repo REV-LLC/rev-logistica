@@ -1,4 +1,5 @@
 type NavigationLink = {
+  searchable?: boolean;
   href: string;
   label: string;
   children?: NavigationLink[];
@@ -33,8 +34,10 @@ export function buildNavigationSearchEntries(groups: { title: string; links: Nav
   function visit(link: NavigationLink, group: string, parents: string[]) {
     const keywords = normalize([group, ...parents, link.label, aliases[link.href] ?? ''].join(' '));
     const existing = entries.get(link.href);
-    if (existing) existing.keywords += ` ${keywords}`;
-    else entries.set(link.href, { href: link.href, label: link.label, group, keywords });
+    if (link.searchable !== false) {
+      if (existing) existing.keywords += ` ${keywords}`;
+      else entries.set(link.href, { href: link.href, label: link.label, group, keywords });
+    }
     link.children?.forEach(child => visit(child, group, [...parents, link.label]));
   }
   groups.forEach(group => group.links.forEach(link => visit(link, group.title, [])));

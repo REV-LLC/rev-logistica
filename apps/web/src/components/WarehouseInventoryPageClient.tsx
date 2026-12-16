@@ -47,6 +47,7 @@ import classes from '@/components/WarehouseInventoryPageClient.module.css';
 import glass from '@/components/InventoryGlass.module.css';
 import WarehouseAssetsView, { type OwnerAssetsResponse } from '@/components/WarehouseAssetsView';
 import WarehouseBulkView from '@/components/WarehouseBulkView';
+import WarehouseInventoryHeader from '@/components/WarehouseInventoryHeader';
 import ProviderBalancePdfButton from '@/components/ProviderBalancePdfButton';
 
 interface InventoryResponse {
@@ -1112,27 +1113,23 @@ export default function WarehouseInventoryPageClient({
     );
   }
 
+  const inventoryViewControl = <SegmentedControl
+    aria-label="Tipo de inventario"
+    value={inventoryView}
+    data={[{ value: 'BULK', label: 'Bulk' }, { value: 'SERIAL', label: 'Serial' }]}
+    onChange={(view) => replaceInventoryLocation({ view: view === 'SERIAL' ? 'serial' : 'bulk' })}
+  />;
+
   return (
     <main className={glass.page}>
-      {isOwnInventory ? <Container size="xl" py="md">
-        <Group justify="space-between" wrap="wrap">
-          <Title order={1} size="h2">Inventario</Title>
-          <SegmentedControl
-            aria-label="Tipo de inventario"
-            value={inventoryView}
-            data={[{ value: 'BULK', label: 'Bulk' }, { value: 'SERIAL', label: 'Serial' }]}
-            onChange={(view) => {
-              replaceInventoryLocation({ view: view === 'SERIAL' ? 'serial' : 'bulk' });
-            }}
-          />
-        </Group>
-      </Container> : null}
+      {isOwnInventory && !(inventoryView === 'SERIAL' ? currentOwnerAssets : currentInventory) ? <WarehouseInventoryHeader control={inventoryViewControl} warehouseName={assetsWarehouse?.name} /> : null}
       {inventoryView === 'SERIAL' && isOwnInventory ? (
         <>
         {(ownerAssetsLoading || warehousesLoading) && !currentOwnerAssets ? <Container size="xl" py="xl"><CollectionLoading label="Cargando equipos propios" /></Container> : null}
         {ownerAssetsError ? <Alert color="red" title="No se pudieron cargar los equipos propios">{ownerAssetsError}</Alert> : null}
         {warehousesError ? <Alert color="red" title="No se pudieron cargar bodegas">{warehousesError}</Alert> : null}
         {currentOwnerAssets ? <WarehouseAssetsView
+          headerControl={inventoryViewControl}
           items={currentOwnerAssets.serial}
           warehouseName={assetsWarehouse?.name ?? 'Bodega'}
           warehouseType={assetsWarehouse?.type ?? (isOwnInventory ? 'OWN' : 'ALLY')}
@@ -1149,6 +1146,7 @@ export default function WarehouseInventoryPageClient({
           {warehousesError ? <Alert color="red" title="No se pudieron cargar bodegas">{warehousesError}</Alert> : null}
           {error ? <Alert color="red" title="No se pudo consultar el inventario">{error}</Alert> : null}
           {currentInventory ? <WarehouseBulkView
+            headerControl={inventoryViewControl}
             items={currentInventory.bulk}
             warehouseId={currentInventory.warehouseId}
             warehouseName={assetsWarehouse?.name ?? 'Bodega'}
