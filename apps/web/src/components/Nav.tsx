@@ -3,6 +3,7 @@
 import AppImage from '@/components/AppImage';
 import SidebarSearch from '@/components/SidebarSearch';
 import { buildNavigationSearchEntries } from '@/lib/navigation-search';
+import { documentOperationLinks, documentOperationRoles } from '@/lib/document-operation-links';
 import Link from "@/components/PageTransitionLink";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -42,7 +43,6 @@ import {
   IconDatabaseExport,
   IconFileDollar,
   IconFilePlus,
-  IconFileCertificate,
   IconGauge,
   IconHome,
   IconMap2,
@@ -88,40 +88,8 @@ const sections: NavSection[] = [
         href: "/transport/requests",
         label: "Documentos",
         icon: IconClipboardList,
-        roles: ["ADMIN", "OFFICE", "DRIVER"],
-        children: [
-          {
-            href: "/transport/requests",
-            label: "Solicitudes",
-            icon: IconClipboardList,
-            roles: ["ADMIN", "OFFICE", "DRIVER"],
-            exact: true,
-          },
-          {
-            href: "/transport/generate",
-            label: "Generar documento",
-            icon: IconFilePlus,
-            roles: ["ADMIN", "OFFICE", "DRIVER"],
-          },
-          {
-            href: "/mobility-guides",
-            label: "Guías de movilidad",
-            icon: IconFileCertificate,
-            roles: ["ADMIN", "OFFICE", "DRIVER"],
-          },
-          {
-            href: "/inventory/provider-returns",
-            label: "Entregas a proveedor",
-            icon: IconBuildingWarehouse,
-            roles: ["ADMIN", "OFFICE", "DRIVER"],
-          },
-          {
-            href: "/inventory/provider-pickups",
-            label: "Recogidas en proveedor",
-            icon: IconArrowsShuffle,
-            roles: ["ADMIN", "OFFICE", "DRIVER"],
-          },
-        ],
+        roles: documentOperationRoles,
+        activePrefixes: ["/transport/requests", ...documentOperationLinks.map((link) => link.href)],
       },
       {
         href: "/transport/vehicles",
@@ -861,6 +829,10 @@ export default function Nav({ onNavigate }: NavProps) {
         entries={buildNavigationSearchEntries([
           { title: 'General', links: [homeLink, profileLink, assistantLink, ...quickLinks].filter(canShowLink) },
           ...orderedSections,
+          { title: 'Operación · Documentos', links: documentOperationLinks.filter(canShowLink).map(link => ({
+            href: link.href,
+            label: link.label,
+          })) },
         ])}
         onNavigate={onNavigate}
       />
