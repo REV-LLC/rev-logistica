@@ -5,9 +5,13 @@ import { Alert, Button, Container, NumberInput, Paper, Stack, Switch, Text } fro
 import { IconBell, IconDeviceFloppy } from '@tabler/icons-react';
 import PageHeaderCard from '@/components/dashboard/PageHeaderCard';
 import { api } from '@/lib/api';
+import PendingAlertSettings, { type AlertRecipient, type PendingAlertConfig } from '@/components/settings/PendingAlertSettings';
 
 type Setting = { key: string; value: boolean | number; description: string };
 type Values = Record<string, boolean | number>;
+type PendingSettingsRow = { key: string; value: string | PendingAlertConfig['restDays'] };
+const hectorKey = 'pending.guide_alert_hector_user_id';
+const holidayKey = 'pending.holiday_calendar';
 
 export default function TaskNotificationSettingsPage() {
   const [values, setValues] = useState<Values>({});
@@ -16,6 +20,28 @@ export default function TaskNotificationSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const [pending, setPending] = useState<{ config: PendingAlertConfig; recipients: AlertRecipient[] } | null>(null);
+  const [pendingError, setPendingError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      api<PendingSettingsRow[]>('/settings?category=PENDING', { signal: controller.signal }),
+      api<AlertRecipient[]>('/users?active=true', { signal: controller.signal }),
+    ]).then(([rows, recipients]) => {
+      const hector = rows.find(row => row.key === hectorKey)?.value;
+      const restDays = rows.find(row => row.key === holidayKey)?.value;
+      if (typeof hector === 'string' && restDays && typeof restDays === 'object' && Array.isArray(restDays.dates)) {
+        setPending({ config: { hectorUserId: hector, restDays }, recipients });
+      }
+    }).catch(() => { if (!controller.signal.aborted) setPendingError('No se pudieron cargar las reglas de pendientes.'); });
+    return () => controller.abort();
+  }, []);
+
+  const savePending = (config: PendingAlertConfig) => api('/settings', {
+    method: 'PATCH', json: { values: { [hectorKey]: config.hectorUserId, [holidayKey]: config.restDays } },
+  }).then(() => undefined);
 
   useEffect(() => {
     api<Setting[]>('/settings?category=TASKS')
@@ -95,6 +121,8 @@ export default function TaskNotificationSettingsPage() {
             <Button leftSection={<IconDeviceFloppy size={16} />} onClick={save} loading={saving} disabled={loading}>Guardar cambios</Button>
           </Stack>
         </Paper>
+        {pendingError && <Alert color="yellow">{pendingError}</Alert>}
+        {pending && <PendingAlertSettings {...pending} onSave={savePending} />}
       </Stack>
     </Container>
   );

@@ -70,9 +70,12 @@ test('WhatsApp reports, tasks and notifications belong to Tools with unchanged p
   assert.equal((tools.match(/roles: \["ADMIN", "OFFICE"\]/g) ?? []).length, 6);
 });
 
-test('inventory contains hour meters, maintenance and inventory entry while retaining individual permissions', () => {
+test('maintenance groups hour meters with individual permissions and inventory remains a direct link', () => {
   const nav = readFileSync(new URL('../components/Nav.tsx', import.meta.url), 'utf8');
-  assert.match(nav, /label: "Inventario",[\s\S]*?children: \[/);
+  const inventory = nav.slice(nav.indexOf('label: "Inventario",'), nav.indexOf('href: "/inventory/maintenance"'));
+  assert.ok(!inventory.includes("children:"));
+  assert.ok(!nav.includes('label: "Agregar inventario"'));
+  assert.match(nav, /label: "Mantenimientos",[\s\S]*?children: \[/);
   assert.match(nav, /href: "\/inventory\/hour-meter",\s+label: "Horómetros",\s+icon: IconGauge,\s+roles: \["ADMIN", "OFFICE", "OPERATOR"\]/);
   assert.match(nav, /href: "\/inventory\/maintenance",\s+label: "Mantenimientos",\s+icon: IconTools,\s+roles: \["ADMIN", "OFFICE"\]/);
 });
@@ -126,4 +129,9 @@ test('asset search entries include code and identity and route to an encoded equ
   assert.equal(entry.href, '/inventory/serialized-assets/a%2Fb');
   assert.match(entry.label, /REV-0042 · Mezcladora/);
   assert.match(entry.group, /SN123 · Honda/);
+});
+
+test('group-only headings do not create unauthorized navigation search targets', () => {
+ const entries=buildNavigationSearchEntries([{title:'Inventario',links:[{href:'/inventory/maintenance',label:'Mantenimientos',searchable:false,children:[{href:'/inventory/hour-meter',label:'Horómetros'}]}]}]);
+ assert.deepEqual(entries.map(entry=>entry.href),['/inventory/hour-meter']);
 });

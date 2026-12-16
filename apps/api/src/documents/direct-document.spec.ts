@@ -1,3 +1,4 @@
+jest.mock('../pending/guide-movement-outbox',()=>({queueExpiredGuideMovement:jest.fn().mockResolvedValue(undefined)}));
 import 'reflect-metadata';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { PATH_METADATA } from '@nestjs/common/constants';

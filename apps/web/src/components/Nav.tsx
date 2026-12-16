@@ -56,6 +56,7 @@ import {
 } from "@tabler/icons-react";
 
 type NavLinkItem = {
+  searchable?: boolean;
   href: string;
   label: string;
   icon: typeof IconClipboardList;
@@ -150,15 +151,19 @@ const sections: NavSection[] = [
         label: "Inventario",
         icon: IconBox,
         roles: ["ADMIN", "OFFICE"],
-        navigateOnClick: true,
         activeRoutes: [{ pathnamePrefix: "/inventory/serialized-assets/", searchParam: { key: "scope", value: "own" } }],
+      },
+      {
+        href: "/inventory/maintenance",
+        label: "Mantenimientos",
+        icon: IconTools,
+        searchable: false,
+        roles: ["ADMIN", "OFFICE", "OPERATOR"],
         children: [
-          { href: "/inventory/hour-meter", label: "Horómetros", icon: IconGauge, roles: ["ADMIN", "OFFICE", "OPERATOR"] },
           { href: "/inventory/maintenance", label: "Mantenimientos", icon: IconTools, roles: ["ADMIN", "OFFICE"] },
-          { href: "/inventory/bulk-adjustments", label: "Agregar inventario", icon: IconBox, roles: ["ADMIN", "OFFICE"], activePrefixes: ["/inventory/bulk-adjustments"], activeHrefs: ["/inventory/serialized-assets"] },
+          { href: "/inventory/hour-meter", label: "Horómetros", icon: IconGauge, roles: ["ADMIN", "OFFICE", "OPERATOR"] },
         ],
       },
-      { href: "/inventory/hour-meter", label: "Horómetros", icon: IconGauge, roles: ["OPERATOR"] },
       {
         href: "/inventory/warehouse?scope=allied",
         label: "Bodegas proveedoras",

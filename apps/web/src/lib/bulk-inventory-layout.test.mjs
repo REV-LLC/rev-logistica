@@ -8,7 +8,7 @@ test('own bulk inventory uses the same full-width layout and adaptive grid as as
   const display = readFileSync(new URL('../components/InventoryDisplay.tsx', import.meta.url), 'utf8');
   assert.match(view, /WarehouseAssetsView.module.css/);
   assert.match(view, /classes.page/);
-  assert.match(view, /classes.header/);
+  assert.match(view, /WarehouseInventoryHeader/);
   assert.match(view, /classes.toolbar/);
   assert.match(view, /classes.content/);
   assert.match(view, /bulkCatalogLayout/);

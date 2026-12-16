@@ -1,6 +1,8 @@
 import { DEFAULT_WORK_SCHEDULE, WORK_SCHEDULE_KEY } from './work-schedule';
 
 export const APP_SETTING_DEFINITIONS = {
+  'pending.guide_alert_hector_user_id': {category:'PENDING',description:'Usuario autenticado de Héctor para avisos de guía vencida (UUID)',defaultValue:''},
+  'pending.holiday_calendar': {category:'PENDING',description:'Descansos adicionales al calendario nacional (año y fechas YYYY-MM-DD)',defaultValue:{year:0,dates:[] as string[]}},
   [WORK_SCHEDULE_KEY]: {
     category: 'ATTENDANCE', description: 'Horario semanal de REV en hora de Colombia', defaultValue: DEFAULT_WORK_SCHEDULE,
   },

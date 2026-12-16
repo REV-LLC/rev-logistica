@@ -1,3 +1,4 @@
+jest.mock('../pending/guide-movement-outbox',()=>({queueExpiredGuideMovement:jest.fn().mockResolvedValue(undefined)}));
 jest.mock('../annexes/return-history-validation', () => ({assertReturnHistory: jest.fn().mockResolvedValue(undefined)}));
 import * as commercialHistory from '../commercial-profiles/commercial-history';
 import { BadRequestException, ConflictException } from '@nestjs/common';

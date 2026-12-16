@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import WarehouseInventoryHeader from './WarehouseInventoryHeader';
 import { ActionIcon, Button, Menu, TextInput } from '@mantine/core';
-import { IconArrowsSort, IconBuildingWarehouse, IconCheck, IconChevronDown, IconFilter, IconSearch, IconX } from '@tabler/icons-react';
+import { IconArrowsSort, IconCheck, IconChevronDown, IconFilter, IconSearch, IconX } from '@tabler/icons-react';
 import InventoryDisplay, { type BulkItem } from '@/components/InventoryDisplay';
 import classes from '@/components/WarehouseAssetsView.module.css';
 
@@ -15,7 +16,8 @@ const filters: Array<{ value: StockFilter; label: string }> = [
 ];
 const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
 
-export default function WarehouseBulkView({ items, warehouseId, warehouseName, search, onSearchChange, onAddStock, onAdjust }: {
+export default function WarehouseBulkView({ items, warehouseId, warehouseName, search, onSearchChange, onAddStock, onAdjust, headerControl }: {
+  headerControl?: ReactNode;
   items: BulkItem[];
   warehouseId: string;
   warehouseName: string;
@@ -47,16 +49,7 @@ export default function WarehouseBulkView({ items, warehouseId, warehouseName, s
 
   return (
     <section className={classes.page}>
-      <header className={classes.header}>
-        <div>
-          <h1 className={classes.title}>Materiales y consumibles</h1>
-          <div className={classes.subtitle}>
-            <span className={classes.warehouseName}>{warehouseName}</span>
-            <span className={classes.count}>{referenceCount} {referenceCount === 1 ? 'referencia' : 'referencias'}</span>
-          </div>
-        </div>
-        <div className={classes.typeChip}><IconBuildingWarehouse size={19} />Bodega propia</div>
-      </header>
+      <WarehouseInventoryHeader control={headerControl} warehouseName={warehouseName} count={`${referenceCount} ${referenceCount === 1 ? 'referencia' : 'referencias'}`} />
       <div className={classes.toolbar}>
         <div className={classes.searchRow}>
           <TextInput className={classes.search} type="search" aria-label="Buscar inventario masivo" placeholder="Buscar por referencia, nombre o familia..."

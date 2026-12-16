@@ -28,6 +28,7 @@ const routeTitles: Array<[prefix: string, title: string]> = [
   ['/transport/worksites', 'Obras'],
   ['/mobility-guides', 'Guías de movilidad'],
   ['/notifications/deliveries', 'Notificaciones'],
+  ['/pending', 'Pendientes operativos'],
   ['/tasks', 'Pendientes'],
   ['/fuel', 'Combustible'],
   ['/billing/annexes', 'Anexos'],
