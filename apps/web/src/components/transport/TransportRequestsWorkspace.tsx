@@ -64,6 +64,7 @@ import ApprovalResolutionDialog from './ApprovalResolutionDialog';
 import InventoryAdjustmentDialog from './InventoryAdjustmentDialog';
 import ProviderRemissionDialog from './ProviderRemissionDialog';
 import RequestDocumentsDialog from './RequestDocumentsDialog';
+import DocumentOperationsBar from './DocumentOperationsBar';
 import RequestInformationSection from './RequestInformationSection';
 import RequestItemsSection from './RequestItemsSection';
 import RequestImplementSelector from './RequestImplementSelector';
@@ -1115,7 +1116,7 @@ export default function TransportRequestsWorkspace({
       <Container size="xl" py="xl">
         <Stack gap="lg">
           {tabletEmployee ? <Alert color="blue"><Group justify="space-between"><div><Text fw={700}>Documento realizado por: {tabletEmployee.employee.name}</Text><Text size="sm">Bodega: {principalWarehouse?.name ?? 'Cargando…'}</Text></div><Group>{autosaveDraftId ? <Button variant="subtle" onClick={onTabletReidentify}>Validar PIN de nuevo</Button> : null}<Button variant="light" onClick={onTabletReset}>Salir y pedir otro PIN</Button></Group></Group></Alert> : null}
-          <Paper shadow="sm" p="xl" radius="xl" withBorder>
+          <Paper shadow="sm" p={isGeneratePage ? "xl" : { base: "md", sm: "xl" }} radius="xl" withBorder>
             <Group
               justify="space-between"
               align="flex-start"
@@ -1138,6 +1139,7 @@ export default function TransportRequestsWorkspace({
                 </Badge>
               )}
             </Group>
+            {!isGeneratePage && <DocumentOperationsBar role={userRole} />}
             <Tabs value={activeTab} variant="pills">
               <RequestsListSection
                 isDriverRole={isDriverRole || isTabletRole}
