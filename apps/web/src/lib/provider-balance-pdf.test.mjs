@@ -28,7 +28,7 @@ async function inspect(blob) {
   const streams = [...raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].map(match => {
     try { return inflateSync(Buffer.from(match[1], 'latin1')).toString('latin1'); } catch { return match[1]; }
   });
-  return { raw, text: streams.join('\n'), pages: streams.filter(stream => stream.includes('Generado con FINGE')) };
+  return { raw, text: streams.join('\n'), pages: streams.filter(stream => stream.includes('Generado con FIGO')) };
 }
 
 test('summary reconciles all locations without merging origins or serialized identities', () => {
@@ -75,7 +75,7 @@ test('large reports include the final reference, repeat provider/location contex
   assert.ok(pdf.pages.length > 6);
   assert.ok(pdf.text.includes('REFERENCIA 179'));
   for (const page of pdf.pages) assert.ok(page.includes('PROVEEDOR PE'), 'provider repeated on every page');
-  assert.equal((pdf.text.match(/Generado con FINGE/g) ?? []).length, pdf.pages.length);
+  assert.equal((pdf.text.match(/Generado con FIGO/g) ?? []).length, pdf.pages.length);
   const sitePages = pdf.pages.filter(page => page.includes('CONSTRUCTORA UNO'));
   assert.ok(sitePages.length > 2);
   for (const page of sitePages) assert.ok(page.includes('Identificaci'), 'location table headings repeated');

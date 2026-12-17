@@ -1,3 +1,4 @@
+import { DEFAULT_SERVICE_NAME } from "./service-brand";
 import { documentBranding, type DocumentBranding } from './document-branding';
 
 export type InventoryPdfColumn = { key: string; label: string; width: number; numeric?: boolean };
@@ -29,7 +30,7 @@ export async function createInventoryReportPdf(data: InventoryPdfData, options: 
   const logo = new Uint8Array(await response.arrayBuffer());
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
-  pdf.setProperties({ title: data.documentTitle, author: brand.companyName, creator: 'FINGE' });
+  pdf.setProperties({ title: data.documentTitle, author: brand.companyName, creator: DEFAULT_SERVICE_NAME });
   const dark: [number, number, number] = [28, 40, 49];
   const muted: [number, number, number] = [91, 105, 114];
   const left = 12, right = 198, width = right - left, bottom = 280;
@@ -51,8 +52,8 @@ export async function createInventoryReportPdf(data: InventoryPdfData, options: 
     pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(...muted);
     pdf.text(`${data.subtitle} | ${stamp}`, 45, subtitleY);
     pdf.setFont('helvetica', 'bold'); pdf.setFontSize(16); pdf.setTextColor(...dark);
-    const byX = right - pdf.getTextWidth('FINGE') - 2;
-    pdf.text('FINGE', right, 15, { align: 'right' });
+    const byX = right - pdf.getTextWidth(DEFAULT_SERVICE_NAME) - 2;
+    pdf.text(DEFAULT_SERVICE_NAME, right, 15, { align: 'right' });
     pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.text('by', byX, 15, { align: 'right' });
     pdf.setFontSize(6); pdf.text('Finanzas · Inventario · Gestión', right, 20, { align: 'right' });
     const boxY = Math.max(35, subtitleY + 4);
@@ -158,7 +159,7 @@ export async function createInventoryReportPdf(data: InventoryPdfData, options: 
   for (let page = 1; page <= pages; page++) {
     pdf.setPage(page); pdf.setDrawColor(218, 226, 231); pdf.line(left, 284, right, 284);
     pdf.setTextColor(...muted); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7);
-    pdf.text(`Generado con FINGE | ${data.footer}`, left, 289);
+    pdf.text(`Generado con ${DEFAULT_SERVICE_NAME} | ${data.footer}`, left, 289);
     pdf.text(`Página ${page} de ${pages}`, right, 289, { align: 'right' });
   }
   return pdf.output('blob');

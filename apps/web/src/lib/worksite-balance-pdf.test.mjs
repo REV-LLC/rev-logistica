@@ -24,14 +24,14 @@ async function inspect(blob) {
   const streams = [...raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].map(match => {
     try { return inflateSync(Buffer.from(match[1], 'latin1')).toString('latin1'); } catch { return match[1]; }
   });
-  return { raw, text: streams.join('\n'), pages: streams.filter(stream => stream.includes('Generado con FINGE')) };
+  return { raw, text: streams.join('\n'), pages: streams.filter(stream => stream.includes('Generado con FIGO')) };
 }
 test('client defaults omit all provenance and consolidate bulk by identity without merging individual equipment', async () => {
   assert.ok(!defaultBalancePdfColumns.includes('owner'));
   const data = fixture();
   assert.deepEqual(balancePdfRows(data, false).map(row => row.quantity), [15, 1]);
   const pdf = await inspect(await createWorksiteBalancePdf(data, options));
-  for (const value of ['SALDO DE INVENTARIO', 'FINGE', branding.companyName, data.customerName, 'TORRE NORTE', 'BASE COLLAR', 'SERIAL-100']) assert.ok(pdf.text.includes(value), value);
+  for (const value of ['SALDO DE INVENTARIO', 'FIGO', branding.companyName, data.customerName, 'TORRE NORTE', 'BASE COLLAR', 'SERIAL-100']) assert.ok(pdf.text.includes(value), value);
   assert.match(pdf.raw, /\/Subtype \/Image/);
   assert.ok(!pdf.text.includes('PRIVADO'));
   assert.ok(!pdf.text.includes('procedencia'));
@@ -58,7 +58,7 @@ test('multi-page balances repeat identity, table headings and page numbers', asy
   data.bulk = Array.from({ length: 100 }, (_, i) => ({ skuId: `sku-${i}`, skuName: `REFERENCIA ${String(i).padStart(3, '0')}`, quantity: i + 1, ownerWarehouseName: 'PRIVATE' }));
   const pdf = await inspect(await createWorksiteBalancePdf(data, options));
   assert.ok(pdf.pages.length > 2);
-  for (const page of pdf.pages) for (const value of ['FINGE', data.customerName, 'Referencia', 'Saldo']) assert.ok(page.includes(value), value);
+  for (const page of pdf.pages) for (const value of ['FIGO', data.customerName, 'Referencia', 'Saldo']) assert.ok(page.includes(value), value);
   assert.ok(pdf.text.includes('REFERENCIA 099'));
   assert.ok(!pdf.text.includes('PRIVATE'));
 });

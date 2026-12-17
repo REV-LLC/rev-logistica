@@ -1,32 +1,105 @@
-import {test,afterEach} from 'node:test';
+import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import React,{act} from 'react';
-import {createRoot} from 'react-dom/client';
-import {JSDOM} from 'jsdom';
-import {loadTransportModule} from '../components/transport/test-support.cjs';
-const dom=new JSDOM('<!doctype html><html><body></body></html>',{url:'http://localhost'});
-Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,IS_REACT_ACT_ENVIRONMENT:true});
-const h=React.createElement;
-const {default:Touch}=loadTransportModule('../tracking/TouchTrackingWorkspace.tsx',{'next/link':({children,...props})=>h('a',props,children)});
-const device={id:3,name:'ZNN938 · GPS',position:{reportedAt:new Date().toISOString(),speedKph:12,batteryPercent:100},latestReport:{batteryPercent:null},knownPlaces:[]};
-const base={fleet:{devices:[device],places:[]},device,clock:Date.now(),liveView:true,routeFocused:false,routeLabel:'Recorrido 2',fleetError:false,invalidSelection:false,expanded:false,map:h('div',{'data-map':true},'Mapa'),history:null,advanced:null,onSelect(){},onViewChange(){},onExitRoute(){},onFit(){},onExpand(){},onRetry(){}};
-const mounts=[];
-async function render(props={}){const box=document.createElement('div');document.body.append(box);const root=createRoot(box);mounts.push({root,box});await act(()=>root.render(h(Touch,{...base,...props})));return box;}
-afterEach(async()=>{for(const {root,box} of mounts.splice(0)){await act(()=>root.unmount());box.remove();}});
-test('touch vehicle controls expose one view selector and use the selected vehicle',async()=>{
- const changes=[];const box=await render({onViewChange:view=>changes.push(view)});
- assert.equal(box.querySelectorAll('[role=tablist]').length,1);
- assert.equal(box.querySelector('[role=tablist]').getAttribute('aria-label'),'Vista de ZNN938 · GPS');
- assert.deepEqual([...box.querySelectorAll('[role=tab]')].map(b=>b.textContent),['En vivo','Recorridos']);
- assert.equal([...box.querySelectorAll('button')].some(b=>/Seguir|Ver recorrido$/.test(b.textContent)),false);
- await act(()=>box.querySelectorAll('[role=tab]')[1].click());assert.deepEqual(changes,['journeys']);
- assert.match(box.textContent,/Batería —/); // Never show an old tablet battery instead of the current report.
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { JSDOM } from 'jsdom';
+import { loadTransportModule } from '../components/transport/test-support.cjs';
+
+const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
+Object.assign(globalThis, {
+  window: dom.window, document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true,
 });
-test('focused journey hides the panel, names the route and provides an exit action',async()=>{
- let exited=0;const box=await render({liveView:false,routeFocused:true,onExitRoute:()=>exited++});
- assert.equal(box.querySelector('aside').hidden,true);
- assert.match(box.querySelector('[role=status]').textContent,/Recorrido 2ZNN938/);
- assert.ok(box.querySelector('[data-map]'));
- assert.equal(document.activeElement,box.querySelector('[aria-label="Salir del modo recorrido"]'));
- await act(()=>box.querySelector('[aria-label="Salir del modo recorrido"]').click());assert.equal(exited,1);
+const h = React.createElement;
+const { default: Touch } = loadTransportModule('../tracking/TouchTrackingWorkspace.tsx', {
+  'next/link': ({ children, ...props }) => h('a', props, children),
+});
+const { TrackingJourneyControls, TrackingVehicleSelector } = loadTransportModule('../tracking/TrackingMapControls.tsx');
+const date = '2026-12-17T12:30:00.000Z';
+const device = {
+  id: 3, name: 'Camión 03', position: { reportedAt: date, speedKph: 12, batteryPercent: 100 },
+  latestReport: { batteryPercent: null }, knownPlaces: [],
+};
+const journey = (id) => ({ id, startedAt: date, status: 'closed' });
+const buttons = (box) => [...box.querySelectorAll('button')];
+const button = (box, name) => buttons(box).find(item => (item.getAttribute('aria-label') || item.textContent) === name);
+const mounts = [];
+async function render(element) {
+  const box = document.createElement('div');
+  document.body.append(box);
+  const root = createRoot(box);
+  mounts.push({ root, box });
+  await act(() => root.render(element));
+  return box;
+}
+afterEach(async () => {
+  for (const { root, box } of mounts.splice(0)) {
+    await act(() => root.unmount());
+    box.remove();
+  }
+});
+
+test('route controls enter from the map button, announce the current route, and stop at the ends', async () => {
+  const changes = [];
+  const journeys = ['first', 'second', 'third'].map(journey);
+  function Demo() {
+    const [open, setOpen] = React.useState(false);
+    const [index, setIndex] = React.useState(2);
+    return h(TrackingJourneyControls, {
+      available: true, open, journeys, selectedIndex: index, status: 'Sin recorridos',
+      onToggle: () => setOpen(value => !value),
+      onSelect: id => { changes.push(id); setIndex(journeys.findIndex(item => item.id === id)); },
+    });
+  }
+  const box = await render(h(Demo));
+  assert.equal(buttons(box).length, 1);
+  await act(() => button(box, 'Ver recorridos').click());
+  assert.match(box.querySelector('[role=status]').textContent, /Recorrido 3 de 3/);
+  assert.equal(button(box, 'Recorrido siguiente').disabled, true);
+  await act(() => button(box, 'Recorrido anterior').click());
+  assert.match(box.querySelector('[role=status]').textContent, /Recorrido 2 de 3/);
+  await act(() => button(box, 'Recorrido anterior').click());
+  assert.equal(button(box, 'Recorrido anterior').disabled, true);
+  await act(() => button(box, 'Recorrido siguiente').click());
+  assert.deepEqual(changes, ['second', 'first', 'second']);
+  await act(() => button(box, 'Ocultar recorridos').click());
+  assert.equal(buttons(box).length, 1);
+});
+
+test('route controls show empty periods with disabled arrows', async () => {
+  const box = await render(h(TrackingJourneyControls, {
+    open: true, available: true, journeys: [], selectedIndex: -1,
+    status: 'Sin recorridos en este período', onToggle() {}, onSelect() { assert.fail(); },
+  }));
+  assert.match(box.querySelector('[role=status]').textContent, /Sin recorridos/);
+  assert.ok(button(box, 'Recorrido anterior').disabled);
+  assert.ok(button(box, 'Recorrido siguiente').disabled);
+  assert.equal(button(box, 'Ocultar recorridos').disabled, false);
+});
+
+test('mobile leaves the truck selector and route navigation above the map and keeps the details accessible', async () => {
+  const selected = [];
+  const controls = h(React.Fragment, null,
+    h(TrackingVehicleSelector, { devices: [device, { ...device, id: 4, name: 'Camión 04' }], selectedId: 3, onSelect: id => selected.push(id) }),
+    h(TrackingJourneyControls, {
+      open: true, available: true, journeys: [journey('one')], selectedIndex: 0,
+      status: '', onToggle() {}, onSelect() {},
+    }));
+  const expansions = [];
+  const box = await render(h(Touch, {
+    fleet: { devices: [device] }, device, clock: Date.parse(date), liveView: false, compactRoute: true, controls,
+    fleetError: false, invalidSelection: false, expanded: false, map: h('div', { 'data-map': true }, 'Mapa'),
+    history: h('div', null, 'Historial de recorridos'), advanced: null,
+    onExpand: value => expansions.push(value), onRetry() {},
+  }));
+  const area = box.querySelector('[aria-label="Área del mapa"]');
+  const navigation = box.querySelector('[aria-label="Recorridos en el mapa"]');
+  assert.ok(navigation.compareDocumentPosition(area) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.equal(button(box, 'Camión 03').getAttribute('aria-pressed'), 'true');
+  await act(() => button(box, 'Camión 04').click());
+  assert.deepEqual(selected, [4]);
+  assert.equal(box.querySelector('[role=tablist]'), null);
+  assert.match(box.textContent, /Batería —/);
+  await act(() => button(box, 'Abrir detalles de seguimiento').click());
+  assert.deepEqual(expansions, [true]);
 });
