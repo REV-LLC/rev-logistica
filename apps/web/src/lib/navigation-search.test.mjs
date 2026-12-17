@@ -97,7 +97,9 @@ test('the retired assistant is absent and customer WhatsApp remains in navigatio
   const shell = readFileSync(new URL('../components/ResponsiveShell.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(nav, /office-assistant|assistantLink/);
   assert.doesNotMatch(shell, /office-assistant/);
-  assert.match(nav, /href: "\/customers\/whatsapp"/);
+  const whatsapp = readFileSync(new URL('../components/OfficeWhatsappBrowserNotifications.tsx', import.meta.url), 'utf8');
+  assert.match(nav, /<OfficeWhatsappBrowserNotifications\s*\/>/);
+  assert.match(whatsapp, /href="\/customers\/whatsapp"/);
 });
 
 test('personal profile is one direct searchable navigation link rather than an accordion or duplicated header button', () => {
