@@ -1,3 +1,4 @@
+import { DEFAULT_SERVICE_NAME } from "./service-brand";
 import { annexIsIncomplete } from "./annex-review";
 import { annexAmounts, annexTransportRows, annexTransportTotals } from "./annex-totals";
 import { isDailyAnnex } from "./annex-daily-scope";
@@ -32,7 +33,7 @@ export async function createAnnexPdf(data: AnnexExport, options: { print?: boole
     title: `Anexo de alquiler - ${data.customer} - ${data.worksite}`,
     subject: `${date(data.input.period.from)} al ${date(data.input.period.through)}`,
     author: brand.companyName,
-    creator: "FINGE",
+    creator: DEFAULT_SERVICE_NAME,
   });
   const dark: [number, number, number] = [28, 40, 49];
   const muted: [number, number, number] = [91, 105, 114];
@@ -59,8 +60,8 @@ export async function createAnnexPdf(data: AnnexExport, options: { print?: boole
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(16);
     pdf.setTextColor(...dark);
-    const byX = right - pdf.getTextWidth("FINGE") - 2;
-    pdf.text("FINGE", right, 15, { align: "right" });
+    const byX = right - pdf.getTextWidth(DEFAULT_SERVICE_NAME) - 2;
+    pdf.text(DEFAULT_SERVICE_NAME, right, 15, { align: "right" });
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(9);
     pdf.text("by", byX, 15, { align: "right" });
@@ -231,7 +232,7 @@ export async function createAnnexPdf(data: AnnexExport, options: { print?: boole
   for (let page = 1; page <= count; page++) {
     pdf.setPage(page); pdf.setDrawColor(218, 226, 231); pdf.line(left, 199, right, 199);
     pdf.setTextColor(...muted); pdf.setFont("helvetica", "normal"); pdf.setFontSize(7);
-    pdf.text(`Generado con FINGE | Anexo de alquiler, no es una factura${data.revision ? ` | Versión ${data.revision}` : ""}`, left, 203);
+    pdf.text(`Generado con ${DEFAULT_SERVICE_NAME} | Anexo de alquiler, no es una factura${data.revision ? ` | Versión ${data.revision}` : ""}`, left, 203);
     pdf.text(`Página ${page} de ${count}`, right, 203, { align: "right" });
   }
   if (options.print) pdf.autoPrint();

@@ -69,10 +69,10 @@ API protegida: `GET /whatsapp-reports?kind=...&cursor=UUID`, `GET /whatsapp-repo
 
 ## Preparación y activación
 
-La implementación queda desactivada por defecto. La clave de Office no se reutiliza. No se modifica automáticamente la cuenta de Meta ni se despliega a producción.
+La implementación queda desactivada por defecto. No se modifica automáticamente la cuenta de Meta ni se despliega a producción.
 
 1. Aplicar la migración `20261111120000_whatsapp_employee_reports` mediante el procedimiento habitual de despliegue (`prisma migrate deploy`), antes de activar el canal.
-2. Configurar `WHATSAPP_OPENAI_API_KEY` con la clave exclusiva elegida mediante el flujo seguro de OpenAI. `WHATSAPP_ASSISTANT_MODEL` usa por defecto `gpt-5.4-mini`, siguiendo la convención del asistente Office del proyecto. El modelo configurado debe admitir imágenes y salidas estructuradas en Responses.
+2. Configurar `WHATSAPP_OPENAI_API_KEY` con la clave exclusiva elegida mediante el flujo seguro de OpenAI. `WHATSAPP_ASSISTANT_MODEL` usa por defecto `gpt-5.4-mini`. El modelo configurado debe admitir imágenes y salidas estructuradas en Responses.
 3. Configurar las credenciales existentes `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_API_VERSION`, `META_APP_SECRET`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN`. Suscribir el campo `messages` a la URL pública HTTPS existente `/webhooks/whatsapp`; conservar la verificación de firma y los eventos de estado de entrega.
 4. Configurar R2 como en el módulo de archivos: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL`. Las fotos ingresadas se validan, se decodifican, se orientan y se guardan como JPEG sin EXIF usando el almacenamiento existente.
 5. Configurar `WHATSAPP_REPORT_ACTOR_USER_ID`: UUID de un usuario ADMIN/OFFICE activo para los campos de auditoría que requieren usuario cuando el empleado no tiene cuenta. El reporte conserva siempre al empleado real como autor. Si el empleado tiene usuario activo se utiliza ese usuario.

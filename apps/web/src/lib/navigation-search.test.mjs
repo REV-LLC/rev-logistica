@@ -92,17 +92,14 @@ test('employee navigation owns attendance and excludes WhatsApp reports', () => 
   assert.match(nav, /label: "Empleados", icon: IconUsers,[^\n]+excludedPrefixes: \[[^\n]+"\/employees\/whatsapp-reports"/);
 });
 
-test('chat is a permanent, searchable Admin and Office sidebar link instead of a floating launcher', () => {
+test('the retired assistant is absent and customer WhatsApp remains in navigation', () => {
   const nav = readFileSync(new URL('../components/Nav.tsx', import.meta.url), 'utf8');
   const shell = readFileSync(new URL('../components/ResponsiveShell.tsx', import.meta.url), 'utf8');
-  assert.match(nav, /const assistantLink: NavLinkItem = \{\s+href: "\/office-assistant",\s+label: "Chat · Asistente Office",\s+icon: IconMessageCircle,\s+roles: \["ADMIN", "OFFICE"\]/);
-  assert.match(nav, /\[homeLink, profileLink, assistantLink, \.\.\.quickLinks\]\.filter\(canShowLink\)/);
-  assert.match(nav, /canShowLink\(assistantLink\)[\s\S]*renderNavItem\(assistantLink\)[\s\S]*<ScrollArea/);
-  assert.doesNotMatch(shell, /OfficeAssistantLauncher/);
-  const chatEntries = buildNavigationSearchEntries([{ title: 'General', links: [
-    { href: '/office-assistant', label: 'Chat · Asistente Office' },
-  ] }]);
-  assert.equal(searchNavigation(chatEntries, 'chat')[0].href, '/office-assistant');
+  assert.doesNotMatch(nav, /office-assistant|assistantLink/);
+  assert.doesNotMatch(shell, /office-assistant/);
+  const whatsapp = readFileSync(new URL('../components/OfficeWhatsappBrowserNotifications.tsx', import.meta.url), 'utf8');
+  assert.match(nav, /<OfficeWhatsappBrowserNotifications\s*\/>/);
+  assert.match(whatsapp, /href="\/customers\/whatsapp"/);
 });
 
 test('personal profile is one direct searchable navigation link rather than an accordion or duplicated header button', () => {

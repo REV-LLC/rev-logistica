@@ -31,23 +31,23 @@ async function inspect(blob) {
   });
   return {raw,contents,text:contents.join('\n'),pages:(raw.match(/\/Type \/Page\b/g)||[]).length};
 }
-test('download contains company logo, FINGE, opening balance and exact VAT breakdown', async()=>{
+test('download contains company logo, FIGO, opening balance and exact VAT breakdown', async()=>{
   const pdf=await inspect(await createAnnexPdf(fixture()));
   assert.equal(pdf.pages,1);assert.match(pdf.raw,/\/Subtype \/Image/);
   assert.ok(pdf.text.includes('16/10/2026 al 16/10/2026'));
   assert.ok(!pdf.text.includes('Registros hasta'));
   assert.ok(!pdf.text.includes('31/10/2026'));
-  for(const text of ['Empresa de prueba','FINGE','Saldo inicial','Saldo en','obra','$ 100,00','$ 19,00','$ 119,00']) assert.ok(pdf.text.includes(text),text);
+  for(const text of ['Empresa de prueba','FIGO','Saldo inicial','Saldo en','obra','$ 100,00','$ 19,00','$ 119,00']) assert.ok(pdf.text.includes(text),text);
   assert.doesNotMatch(pdf.raw,/\/N \/Print/);
 });
 test('print uses the same document with zero VAT and requests print action',async()=>{
   const pdf=await inspect(await createAnnexPdf(fixture(1,0),{print:true}));
   assert.match(pdf.raw,/\/N \/Print/);assert.ok(pdf.text.includes('$ 0,00'));assert.ok(pdf.text.includes('$ 100,00'));
 });
-test('long annexes repeat company identity, FINGE and column headings on table pages',async()=>{
+test('long annexes repeat company identity, FIGO and column headings on table pages',async()=>{
   const pdf=await inspect(await createAnnexPdf(fixture(80)));
   assert.ok(pdf.pages>1);
-  const pages=pdf.contents.filter(content=>content.includes('FINGE'));
+  const pages=pdf.contents.filter(content=>content.includes('FIGO'));
   assert.equal(pages.length,pdf.pages);
   for(const page of pages) { assert.ok(page.includes('Empresa de prueba'));assert.ok(page.includes('Cliente de prueba')); }
   for(const page of pages.filter(page=>page.includes('Equipo 1')||page.includes('Equipo 7'))) {
@@ -93,7 +93,7 @@ test('totals appear only on the final page, after transport and long manual obse
   data.input.observations=Array.from({length:100},(_,i)=>`Nota manual ${i} para el cliente.`).join('\n');
   data.input.transport={outbound:{quantity:'1',unitPrice:'100'},return:{quantity:'2',unitPrice:'50'}};
   const pdf=await inspect(await createAnnexPdf(data));
-  const pages=pdf.contents.filter(content=>content.includes('FINGE'));
+  const pages=pdf.contents.filter(content=>content.includes('FIGO'));
   assert.ok(pages.length>2);
   assert.ok(pages.at(-1).includes('TOTAL A PAGAR'));
   assert.ok(pages.slice(0,-1).every(page=>!page.includes('TOTAL A PAGAR')));

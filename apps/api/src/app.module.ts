@@ -41,7 +41,6 @@ import { FuelModule } from './fuel/fuel.module';
 import { AccessoriesModule } from './accessories/accessories.module';
 import { EmployeeActivitiesModule } from './employee-activities/employee-activities.module';
 import { EmployeeAffiliationsModule } from './employee-affiliations/employee-affiliations.module';
-import { OfficeAssistantModule } from './office-assistant/office-assistant.module';
 import { AttendanceModule } from './attendance/attendance.module';
 import { BulkKitsModule } from './bulk-kits/bulk-kits.module';
 import { EmployeePortalModule } from './employee-portal/employee-portal.module';
@@ -88,7 +87,6 @@ import { EmployeePortalModule } from './employee-portal/employee-portal.module';
     ProviderPickupsModule,
     FuelModule,
     AccessoriesModule,
-    OfficeAssistantModule,
     AttendanceModule,
     EmployeeActivitiesModule,
     EmployeePortalModule,
@@ -114,7 +112,6 @@ export class AppModule implements NestModule {
         { path: 'annexes/preview', method: RequestMethod.POST },
         { path: 'annexes/select-mode', method: RequestMethod.POST },
         { path: 'annexes/drafts', method: RequestMethod.POST },
-        { path: 'office-assistant/chat', method: RequestMethod.POST },
         { path: 'webhooks/whatsapp', method: RequestMethod.GET },
         { path: 'webhooks/whatsapp', method: RequestMethod.POST },
       )

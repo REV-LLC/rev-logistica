@@ -10,7 +10,7 @@ export const APP_SETTING_DEFINITIONS = {
     category: 'LOANS', description: 'Mostrar pagos con signo positivo y préstamos con signo negativo; no cambia los saldos', defaultValue: false,
   },
   'branding.service_name': {
-    category: 'BRANDING', description: 'Nombre del servicio mostrado en la navegación', defaultValue: 'finge',
+    category: 'BRANDING', description: 'Nombre del servicio mostrado en la navegación', defaultValue: 'FIGO',
     minLength: 1, maxLength: 80,
   },
   'tasks.notify_on_assignment': {

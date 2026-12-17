@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_SERVICE_NAME, resolveServiceName } from "@/lib/service-brand";
 import AppImage from '@/components/AppImage';
 import SidebarSearch from '@/components/SidebarSearch';
 import { buildNavigationSearchEntries } from '@/lib/navigation-search';
@@ -262,7 +263,6 @@ const toolLinks: NavLinkItem[] = [
 
 const prodDisabledRoutes = ["/transport/cost"];
 const isProduction = process.env.NODE_ENV === "production";
-const defaultServiceName = "finge";
 const homeLink: NavLinkItem = {
   href: "/",
   label: "Inicio",
@@ -288,12 +288,6 @@ const profileLink: NavLinkItem = {
   roles: ["ADMIN", "OFFICE", "DRIVER", "OPERATOR"],
 };
 const defaultExpandedSections = new Set(["Operación"]);
-const assistantLink: NavLinkItem = {
-  href: "/office-assistant",
-  label: "Chat · Asistente Office",
-  icon: IconMessageCircle,
-  roles: ["ADMIN", "OFFICE"],
-};
 
 type NavProps = {
   onNavigate?: () => void;
@@ -338,7 +332,7 @@ export default function Nav({ onNavigate }: NavProps) {
   const authBypass = isAuthBypassEnabled();
   const currentRole = getCurrentUserRole();
   const currentSession = getCurrentUserSession();
-  const [serviceName, setServiceName] = useState(defaultServiceName);
+  const [serviceName, setServiceName] = useState(DEFAULT_SERVICE_NAME);
   const [sectionAccordion, setSectionAccordion] = useState<{
     routeKey: string;
     title: string | null;
@@ -404,8 +398,7 @@ export default function Nav({ onNavigate }: NavProps) {
 
     api<{ serviceName: string }>("/settings/branding")
       .then((branding) => {
-        const nextName = branding.serviceName.trim();
-        if (active && nextName) setServiceName(nextName);
+        if (active) setServiceName(resolveServiceName(branding.serviceName));
       })
       .catch(() => {
         // Keep the local fallback so navigation is never blocked by branding.
@@ -827,7 +820,7 @@ export default function Nav({ onNavigate }: NavProps) {
       <SidebarSearch
         key={routeKey}
         entries={buildNavigationSearchEntries([
-          { title: 'General', links: [homeLink, profileLink, assistantLink, ...quickLinks].filter(canShowLink) },
+          { title: 'General', links: [homeLink, profileLink, ...quickLinks].filter(canShowLink) },
           ...orderedSections,
           { title: 'Operación · Documentos', links: documentOperationLinks.filter(canShowLink).map(link => ({
             href: link.href,
@@ -836,9 +829,6 @@ export default function Nav({ onNavigate }: NavProps) {
         ])}
         onNavigate={onNavigate}
       />
-      {canShowLink(assistantLink) ? (
-        <Box style={{ flexShrink: 0 }}>{renderNavItem(assistantLink)}</Box>
-      ) : null}
       <ScrollArea
         viewportRef={scrollViewportRef}
         type="auto"
