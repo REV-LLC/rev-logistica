@@ -288,12 +288,6 @@ const profileLink: NavLinkItem = {
   roles: ["ADMIN", "OFFICE", "DRIVER", "OPERATOR"],
 };
 const defaultExpandedSections = new Set(["Operación"]);
-const assistantLink: NavLinkItem = {
-  href: "/office-assistant",
-  label: "Chat · Asistente Office",
-  icon: IconMessageCircle,
-  roles: ["ADMIN", "OFFICE"],
-};
 
 type NavProps = {
   onNavigate?: () => void;
@@ -826,7 +820,7 @@ export default function Nav({ onNavigate }: NavProps) {
       <SidebarSearch
         key={routeKey}
         entries={buildNavigationSearchEntries([
-          { title: 'General', links: [homeLink, profileLink, assistantLink, ...quickLinks].filter(canShowLink) },
+          { title: 'General', links: [homeLink, profileLink, ...quickLinks].filter(canShowLink) },
           ...orderedSections,
           { title: 'Operación · Documentos', links: documentOperationLinks.filter(canShowLink).map(link => ({
             href: link.href,
@@ -835,9 +829,6 @@ export default function Nav({ onNavigate }: NavProps) {
         ])}
         onNavigate={onNavigate}
       />
-      {canShowLink(assistantLink) ? (
-        <Box style={{ flexShrink: 0 }}>{renderNavItem(assistantLink)}</Box>
-      ) : null}
       <ScrollArea
         viewportRef={scrollViewportRef}
         type="auto"

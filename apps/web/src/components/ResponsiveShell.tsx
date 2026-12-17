@@ -20,11 +20,6 @@ const routeTitles: Array<{ prefix: string; title: string; subtitle: string }> =
     { prefix: "/employees/activities", title: "Bitácora de empleados", subtitle: "Actividades del equipo" },
     { prefix: "/employees/payroll", title: "Nómina", subtitle: "Salarios y comprobantes" },
     {
-      prefix: "/office-assistant",
-      title: "Asistente Office",
-      subtitle: "Consultas de solo lectura",
-    },
-    {
       prefix: "/fuel",
       title: "Combustible",
       subtitle: "Consumo operativo",

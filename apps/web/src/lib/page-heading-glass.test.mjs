@@ -44,7 +44,6 @@ test('shared and standalone page headings opt in without changing document or pu
     'app/inventory/provider-returns/page.tsx',
     'app/mobility-guides/page.tsx',
     'app/notifications/deliveries/page.tsx',
-    'app/office-assistant/page.tsx',
     'app/settings/warehouse-tablets/page.tsx',
     'app/transport/driver-worksites/page.tsx',
     'app/transport/vehicles/page.tsx',
