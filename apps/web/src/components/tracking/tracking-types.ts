@@ -24,7 +24,8 @@ export function gpsAge(position: GpsPosition | null, now = Date.now()) {
   return { text: `${position.historical ? 'Último GPS válido hace' : seconds <= 90 ? 'GPS hace' : 'Último GPS hace'} ${age}`, color: position.historical ? 'orange' : seconds <= 90 ? 'teal' : seconds <= 300 ? 'orange' : 'red', seconds };
 }
 
-export type MapMatch = { usage?: MatchingUsage; journeyId?: string; partial?: boolean; pending?: boolean; requests?: number; deviceId: number; through: string | null; segments: { latitude: number; longitude: number }[][]; source: 'valhalla'; matchedPointCount: number; message: string };
+export type MatchedInterval = { from: string; to: string };
+export type MapMatch = { usage?: MatchingUsage; journeyId?: string; partial?: boolean; pending?: boolean; requests?: number; deviceId: number; through: string | null; segments: { latitude: number; longitude: number }[][]; source: 'valhalla'; coveredIntervals?: MatchedInterval[]; matchedPointCount: number; message: string };
 
 export type MatchingUsage = { engine: 'valhalla'; requestsToday: number; httpOkToday: number; httpErrorsToday: number; averageDurationMs: number; mapLoadsToday: number };
 

@@ -4,7 +4,7 @@ import { Alert } from '@mantine/core';
 import { loadMapbox } from './mapbox-map-loader';
 import type { MapInstance, MapboxLibrary, MarkerInstance } from './mapbox-map-loader';
 import { canAnimate, interpolatePosition } from './tracking-motion';
-import { simplifyGpsPath } from './tracking-path';
+import { simplifyGpsPath, uncoveredGpsSegments } from './tracking-path';
 import { assetColor } from './tracking-colors';
 import { gpsAge, localTime, placeInitials } from './tracking-types';
 import type { FleetState, GpsPosition, Journey, MapMatch, RouteHistory } from './tracking-types';
@@ -119,7 +119,14 @@ export default function FleetMap({ showDirectionArrows = false, className, mapbo
  }, [ready, fleet, journeys, selectedId, follow, smoothMovement]);
  useEffect(() => {
   if (!ready || !map.current) return;
-  const raw = mapMatch?.segments.length ? [] : (history?.segments || []).map(segment => smoothRoute ? simplifyGpsPath(segment) : segment);
+  const gps = history?.segments ?? [];
+  const hasMatch = Boolean(mapMatch?.segments.length);
+  const firstFix = gps[0]?.[0]?.reportedAt;
+  // During a rolling deployment, a legacy partial response cannot prove which GPS edges it covers.
+  const intervals = mapMatch?.coveredIntervals ?? (mapMatch?.partial === false && mapMatch.through && firstFix
+    ? [{ from: firstFix, to: mapMatch.through }] : []);
+  const raw = (hasMatch ? uncoveredGpsSegments(gps, intervals) : gps)
+    .map(segment => smoothRoute ? simplifyGpsPath(segment) : segment);
   map.current.getSource('raw')?.setData(lines(raw)); map.current.getSource('matched')?.setData(lines(mapMatch?.segments || []));
   const color = assetColor(history?.deviceId ?? mapMatch?.deviceId ?? selectedId ?? 0);
   for (const id of ['raw', 'matched']) {
@@ -127,7 +134,7 @@ export default function FleetMap({ showDirectionArrows = false, className, mapbo
    map.current.setLayoutProperty(`${id}-direction`, 'visibility', showDirectionArrows ? 'visible' : 'none');
    map.current.setPaintProperty(`${id}-direction`, 'text-halo-color', color);
   }
-  map.current.setPaintProperty('raw', 'line-dasharray', unconfirmedRoute ? [2, 2] : [1, 0]);
+  map.current.setPaintProperty('raw', 'line-dasharray', (unconfirmedRoute || hasMatch) ? [2, 2] : [1, 0]);
  }, [ready, history, mapMatch, smoothRoute, unconfirmedRoute, selectedId, showDirectionArrows]);
  useEffect(() => {
   if (ready && map.current && fleet) fit(map.current, [...fleet.places, ...fleet.devices.flatMap(d => d.position ? [d.position] : [])]);

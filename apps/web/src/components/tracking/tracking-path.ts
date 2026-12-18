@@ -1,4 +1,4 @@
-import type { GpsPosition } from './tracking-types';
+import type { GpsPosition, MatchedInterval } from './tracking-types';
 
 // Display-only Douglas–Peucker simplification, in metres. Each GPS segment is
 // processed separately; retained vertices are real fixes, never invented points.
@@ -24,4 +24,38 @@ export function simplifyGpsPath<T extends Pick<GpsPosition, 'latitude' | 'longit
     if (farthest !== -1) { keep.add(farthest); pending.push([start, farthest], [farthest, end]); }
   }
   return points.filter((_, i) => keep.has(i));
+}
+
+
+// Preserve measured GPS edges outside the adjusted geometry. Keep each original
+// segment separate, so a fallback cannot connect across a loss of GPS signal.
+export function uncoveredGpsSegments<T extends Pick<GpsPosition, 'reportedAt'>>(segments: T[][], intervals: readonly MatchedInterval[]): T[][] {
+  const bounds = intervals.map(interval => [Date.parse(interval.from), Date.parse(interval.to)])
+    .filter(([from, to]) => Number.isFinite(from) && Number.isFinite(to) && from < to)
+    .sort((a, b) => a[0] - b[0]);
+  const coverage: number[][] = [];
+  for (const interval of bounds) {
+    const last = coverage.at(-1);
+    if (last && interval[0] <= last[1]) last[1] = Math.max(last[1], interval[1]);
+    else coverage.push(interval);
+  }
+  return segments.flatMap(segment => {
+    const missing: T[][] = [];
+    let run: T[] | undefined;
+    let intervalIndex = 0;
+    for (let i = 1; i < segment.length; i++) {
+      const from = Date.parse(segment[i - 1].reportedAt), to = Date.parse(segment[i].reportedAt);
+      while (coverage[intervalIndex] && coverage[intervalIndex][1] <= from) intervalIndex++;
+      const interval = coverage[intervalIndex];
+      if (interval && interval[0] <= from && to <= interval[1]) {
+        run = undefined;
+      } else if (run) {
+        run.push(segment[i]);
+      } else {
+        run = [segment[i - 1], segment[i]];
+        missing.push(run);
+      }
+    }
+    return missing;
+  });
 }

@@ -52,18 +52,24 @@ function parseMatch(data,points) {
   anchors.push({original:points[i],point,match});
  }
  if(anchors.length<2||meters(path[0],anchors[0].point)>100||meters(path.at(-1),anchors.at(-1).point)>100)return empty;
- const segments=[];let start=0;
+ const segments=[],coveredIntervals=[];let start=0,firstAnchor=0;
+ const append=(segment,lastAnchor)=>{
+  if(segment.length<2)return;
+  segments.push(segment);
+  const from=anchors[firstAnchor]?.original.reportedAt,to=anchors[lastAnchor]?.original.reportedAt;
+  if(from&&to&&from<to)coveredIntervals.push({from,to});
+ };
  for(let i=0;i<anchors.length;i++){
   if(!anchors[i].match.begin_route_discontinuity)continue;
   const before=data.edges?.[anchors[i].match.edge_index],after=data.edges?.[anchors[i+1]?.match.edge_index];
   const end=before?.end_shape_index,next=after?.begin_shape_index;
   // Do not connect separate roads if a discontinuity cannot be located safely.
   if(!Number.isInteger(end)||!Number.isInteger(next)||end<start||next<=end||next>=path.length)return empty;
-  const segment=path.slice(start,end+1);if(segment.length>1)segments.push(segment);start=next;
+  append(path.slice(start,end+1),i);start=next;firstAnchor=i+1;
  }
- const tail=path.slice(start);if(tail.length>1)segments.push(tail);
+ append(path.slice(start),anchors.length-1);
  if(!segments.length)return empty;
- return {segments,ids:anchors.map(a=>a.original.id),through:anchors.at(-1).original.reportedAt,
+ return {segments,coveredIntervals,ids:anchors.map(a=>a.original.id),through:anchors.at(-1).original.reportedAt,
   confidences:Number.isFinite(data.confidence_score)?[data.confidence_score]:[],partial:anchors.length<points.length||segments.length>1,code:'Ok'};
 }
 function failure(status,message){const e=new Error(message);e.getStatus=()=>status;return e;}
@@ -88,9 +94,9 @@ class LocalMatching {
  async run(history,groups) {
   const now=this.now();
   for(const [key,value] of this.cache)if(value.expires<=now)this.cache.delete(key);
-  const segments=[],ids=new Set(),confidences=[];let requests=0,pending=false,partial=false,through=null;
+  const segments=[],coveredIntervals=[],ids=new Set(),confidences=[];let requests=0,pending=false,partial=false,through=null;
   const consume=value=>{
-   segments.push(...value.segments);for(const id of value.ids)ids.add(id);confidences.push(...value.confidences);
+   segments.push(...value.segments);coveredIntervals.push(...(value.coveredIntervals||[]));for(const id of value.ids)ids.add(id);confidences.push(...value.confidences);
    if(value.through&&(!through||value.through>through))through=value.through;
    partial||=value.partial;
   };
@@ -117,7 +123,7 @@ class LocalMatching {
   }
   const eligiblePointCount=new Set(groups.flat().map(p=>p.id)).size;
   partial||=pending||ids.size<eligiblePointCount;
-  return {deviceId:history.deviceId,journeyId:history.journeyId,source:'valhalla',segments,through,matchedPointCount:ids.size,eligiblePointCount,
+  return {deviceId:history.deviceId,journeyId:history.journeyId,source:'valhalla',segments,coveredIntervals,through,matchedPointCount:ids.size,eligiblePointCount,
    coverage:eligiblePointCount?ids.size/eligiblePointCount:0,confidence:confidences.length?confidences.reduce((a,b)=>a+b,0)/confidences.length:null,
    requests,pending,partial,message:segments.length?`Recorrido estimado sobre calles. ${pending?'Procesando bloques restantes automáticamente. ':''}${partial?'Hay tramos sin coincidencia suficiente. ':''}El GPS original permanece disponible.`
     :'El motor local no encontró un ajuste utilizable. Se conserva el GPS como referencia discontinua.'};
