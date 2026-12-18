@@ -39,6 +39,14 @@
   background: var(--mantine-color-teal-light);
 }
 
+.vehicles .button {
+  background: light-dark(var(--mantine-color-white), #202b38);
+}
+
+.vehicles .button[aria-pressed='true'] {
+  background: light-dark(var(--mantine-color-teal-0), #123a37);
+}
+
 .button:hover:not(:disabled),
 .arrow:hover:not(:disabled) {
   border-color: var(--mantine-color-teal-6);
