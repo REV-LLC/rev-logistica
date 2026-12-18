@@ -13,49 +13,6 @@
   color: var(--mantine-color-dimmed);
 }
 
-.button,
-.arrow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  flex: none;
-  min-height: 44px;
-  padding: 6px 12px;
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: 8px;
-  background: var(--mantine-color-default);
-  color: var(--mantine-color-text);
-  font: inherit;
-  font-size: var(--mantine-font-size-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.button[aria-pressed='true'],
-.button[aria-expanded='true'] {
-  border-color: var(--mantine-color-teal-6);
-  background: var(--mantine-color-teal-light);
-}
-
-.button:hover:not(:disabled),
-.arrow:hover:not(:disabled) {
-  border-color: var(--mantine-color-teal-6);
-}
-
-.button:focus-visible,
-.arrow:focus-visible {
-  outline: 2px solid var(--mantine-color-teal-6);
-  outline-offset: 2px;
-}
-
-.button:disabled,
-.arrow:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
 .journeys,
 .navigation {
   display: flex;
@@ -66,11 +23,6 @@
 .journeys {
   flex-wrap: wrap;
   padding: 4px;
-}
-
-.arrow {
-  min-width: 44px;
-  padding: 0;
 }
 
 .position {
