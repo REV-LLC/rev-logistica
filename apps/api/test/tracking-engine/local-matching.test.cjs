@@ -50,3 +50,28 @@ test('normal Valhalla status uses loaded tileset timestamp without requesting di
   assert.equal((await engine.status()).available,tileset_last_modified>0);
  }
 });
+
+test('the map keeps the measured tail when the final matching block fails', async () => {
+ const {uncoveredGpsSegments}=gpsFallback();
+ const points=make(160);
+ let calls=0;
+ const engine=new LocalMatching({fetcher:async (...args)=>++calls===1?echo(...args):reply({},false)});
+ const match=await engine.match({deviceId:3,segments:[points]});
+ assert.equal(match.segments.length,1);
+ assert.deepEqual(uncoveredGpsSegments([points],match.coveredIntervals),[points.slice(99)]);
+});
+
+test('GPS fallback retains an unmatched middle block without bridging original GPS gaps', async () => {
+ const {uncoveredGpsSegments}=gpsFallback();
+ const points=make(250);
+ const afterOutage=make(3).map(p=>({...p,id:p.id+300,reportedAt:new Date(Date.parse(p.reportedAt)+3600_000).toISOString()}));
+ let calls=0;
+ const engine=new LocalMatching({fetcher:async (...args)=>++calls===2?reply({},false):echo(...args)});
+ const match=await engine.match({deviceId:3,segments:[points]});
+ assert.deepEqual(uncoveredGpsSegments([points,afterOutage],match.coveredIntervals),[points.slice(99,199),afterOutage]);
+});
+
+function gpsFallback() {
+ require('ts-node').register({transpileOnly:true,project:require('node:path').resolve(__dirname,'../../tsconfig.json')});
+ return require('../../../web/src/components/tracking/tracking-path.ts');
+}
