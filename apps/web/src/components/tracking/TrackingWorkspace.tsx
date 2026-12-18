@@ -12,9 +12,11 @@ import { IconFocus2, IconMap2, IconTruck } from '@tabler/icons-react';
 import { api, ApiError } from '@/lib/api';
 import PageHeaderCard from '@/components/dashboard/PageHeaderCard';
 import JourneyHistoryPanel from './JourneyHistoryPanel';
+import TrackingButton from './TrackingButton';
 import { TrackingJourneyControls, TrackingVehicleSelector } from './TrackingMapControls';
 import { subscribeTracking } from './tracking-stream';
 import { assetColor } from './tracking-colors';
+import { colombiaDate, historyDateBounds, historyDateOptions } from './tracking-dates';
 import { refreshPolicy } from './tracking-refresh';
 import { gpsAge, localTime, deviceBattery } from './tracking-types';
 import type { FleetState, MatchingUsage, MapMatch, RouteHistory, TrackingMapConfig } from './tracking-types';
@@ -23,15 +25,6 @@ import classes from './TrackingWorkspace.module.css';
 const FleetMap = dynamic(() => import('./FleetMap'), { ssr: false, loading: () => <Paper withBorder p="xl"><Loader /><Text>Cargando mapa…</Text></Paper> });
 const NativeTrackingPanel = dynamic(() => import('./NativeTrackingPanel'), { ssr: false, loading: () => <Loader /> });
 const message = (e: unknown) => e instanceof ApiError ? e.message : 'No fue posible completar la consulta.';
-
-function periodStart(range: string, now: number, date: string) {
-  if (range === 'date') return Date.parse(`${date}T00:00:00-05:00`);
-  if (range === 'today') {
-    const date = new Date(now - 5 * 3600_000).toISOString().slice(0, 10);
-    return new Date(`${date}T00:00:00-05:00`).getTime();
-  }
-  return now - Number(range) * 3600_000;
-}
 
 export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, localViews = true }: { readOnly?: boolean; pilotDeviceId?: number; localViews?: boolean }) {
   const touch = useMediaQuery('(max-width: 74.99em)');
@@ -62,19 +55,15 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
   const [configError, setConfigError] = useState<string | null>(null);
   const [history, setHistory] = useState<RouteHistory | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
-  const [range, setRange] = useState<string | null>('today');
   const [follow, setFollow] = useState(Boolean(pilotDeviceId) && !localViews);
   const [fit, setFit] = useState(0);
   const [historyFit, setHistoryFit] = useState(0);
   const [showNative, setShowNative] = useState(false);
-  const [historyDate, setHistoryDate] = useState(() => new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10));
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedJourneyId, setSelectedJourneyId] = useState<string | null>(null);
-  const colombiaDay = new Date(clock - 5 * 3600_000).toISOString().slice(0, 10);
-  const dateOptions = useMemo(() => Array.from({ length: 31 }, (_, offset) => {
-    const date = new Date(Date.parse(`${colombiaDay}T12:00:00-05:00`) - offset * 86400_000);
-    return { value: new Date(date.getTime() - 5 * 3600_000).toISOString().slice(0, 10),
-      label: date.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: 'long', year: 'numeric' }) };
-  }), [colombiaDay]);
+  const today = colombiaDate(clock);
+  const dateOptions = useMemo(() => historyDateOptions(today), [today]);
+  const historyDate = dateOptions.find(option => option.value === selectedDate)?.value ?? today;
   const currentHistory = history?.deviceId === selectedId ? history : null;
   const journeys = currentHistory?.journeys;
   const journeyIndex = journeys?.findIndex(journey => journey.id === selectedJourneyId) ?? -1;
@@ -88,7 +77,7 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
   const hasMappedHistory = !liveView && Boolean(mapHistory?.pointCount);
   useEffect(() => {
     if (hasMappedHistory) setHistoryFit(version => version + 1);
-  }, [hasMappedHistory, selectedId, selectedJourneyId, range, historyDate]);
+  }, [hasMappedHistory, selectedId, selectedJourneyId, historyDate]);
 
   useEffect(() => {
     if (localViews && liveView) setFit(version => version + 1);
@@ -155,7 +144,7 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
   useEffect(() => {
     setHistory(null); setHistoryError(null); setSelectedJourneyId(null); setMapMatch(null); setMatchingError(null);
     matchingController.current?.abort(); matchingController.current = null; setMatching(false);
-    if (liveView || !selectedId || !range || denied || (range === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(historyDate))) return;
+    if (liveView || !selectedId || denied) return;
     let active = true, pending = false, queued = false, initialized = false, lastFetch = 0;
     const controller = new AbortController();
     const update = async (force = false) => {
@@ -164,9 +153,7 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
       if (initialized && !force && Date.now() - lastFetch < (interval ? interval * 1000 : 10000)) return;
       if (pending) { queued = true; return; }
       pending = true; lastFetch = Date.now();
-      const now = Date.now();
-      const start = periodStart(range, now, historyDate);
-      const end = range === 'date' ? Math.min(start + 86400_000 - 1, now) : now;
+      const { start, end } = historyDateBounds(historyDate, Date.now());
       const params = new URLSearchParams({ deviceId: String(selectedId), from: new Date(start).toISOString(), to: new Date(end).toISOString() });
       try {
         const value = await api<RouteHistory>(`/tracking/history?${params}`, { signal: controller.signal, cache: 'no-store' });
@@ -197,7 +184,7 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
     document.addEventListener('visibilitychange', visible);
     window.addEventListener('rev-tracking-telemetry', telemetry);
     return () => { active = false; controller.abort(); matchingController.current?.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', visible); window.removeEventListener('rev-tracking-telemetry', telemetry); };
-  }, [selectedId, range, historyDate, denied, pilotDeviceId, liveView, localViews]);
+  }, [selectedId, historyDate, denied, liveView, localViews]);
 
   const matchRoute = async () => {
     if (!history || !selectedJourneyId || matchingController.current || !config?.mapMatchingAvailable) return;
@@ -282,7 +269,7 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
     journeys={journeys} selectedIndex={journeyIndex} onToggle={changeView} onSelect={selectJourney}
     status={historyError ? 'No se pudieron cargar los recorridos' : !currentHistory ? 'Cargando recorridos…' : 'Sin recorridos en este período'} /> : null;
   const historyPanel = !liveView ? <JourneyHistoryPanel compact={touch} deviceId={selectedId} deviceName={device?.name} history={currentHistory} historyError={historyError}
-      range={range} onRangeChange={setRange} date={historyDate} dateOptions={dateOptions} onDateChange={setHistoryDate}
+      date={historyDate} dateOptions={dateOptions} onDateChange={value => setSelectedDate(value === today ? null : value)}
       selectedJourneyId={selectedJourneyId} onSelectJourney={selectJourney}
       onFit={() => { setTouchExpanded(false); setFollow(false); setHistoryFit(version => version + 1); }} canFit={Boolean(mapHistory?.pointCount && config?.mapboxToken)}
       showTraceControls={true} roadMatching={selectedCadence.roadMatching} matchingAvailable={Boolean(config?.mapMatchingAvailable)}
@@ -290,7 +277,7 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
       matching={matching} match={activeMatch} usage={matchingUsage} matchingError={matchingError} cadenceSeconds={selectedCadence.intervalSeconds}
       smoothRoute={smoothRoute} onToggleSmooth={()=>setSmoothRoute(value=>!value)} /> : null;
   const mapView=(config?.mapboxToken ? <FleetMap showDirectionArrows={!liveView && journeyIndex >= 0} className={touch?touchClasses.mapCanvas:undefined} mapboxToken={config.mapboxToken} fleet={mapFleet} selectedId={selectedId} history={liveView ? null : mapHistory} journeys={liveView ? undefined : visibleJourneys}
-          smoothMovement={smoothMovement} smoothRoute={smoothRoute} unconfirmedRoute={autoMatching && selectedCadence.roadMatching && Boolean(config?.mapMatchingAvailable) && !activeMatch?.segments.length} mapMatch={activeMatch} follow={follow} fitVersion={fit} historyFitVersion={historyFit} onSelect={select} onStopFollowing={() => setFollow(false)} /> :
+          smoothMovement={smoothMovement} smoothRoute={smoothRoute} mapMatch={activeMatch} follow={follow} fitVersion={fit} historyFitVersion={historyFit} onSelect={select} onStopFollowing={() => setFollow(false)} /> :
           <Paper withBorder p="xl" radius="md"><Stack align="flex-start"><IconMap2 size={34} /><Title order={3}>Seguimiento Traccar disponible</Title>
             <Text size="sm">{configError || (config ? 'La vista de mapa está pendiente de activación.' : 'Preparando mapa…')}</Text>
             {!readOnly ? <Button variant="light" color="teal" onClick={() => setShowNative(true)}>Abrir mapa Traccar</Button> : null}</Stack></Paper>);
@@ -312,9 +299,10 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
     {invalidSelection ? <Alert color="orange">El camión seleccionado ya no está disponible. Selecciona otro.</Alert> : null}
     <Group justify="space-between">
       {localViews ? <div className={classes.vehicleToolbar}>{vehicleSelector}</div> : <Group gap="sm">
-        <Button variant={follow ? 'filled' : 'default'} color="teal" leftSection={<IconFocus2 size={16} />} disabled={!device?.position}
-          onClick={() => setFollow(v => !v)}>{follow ? `Siguiendo ${device?.name || ''}` : 'Seguir camión'}</Button>
-        <Button variant="default" onClick={() => { setFollow(false); setFit(n => n + 1); }}>{pilotDeviceId ? 'Centrar camión y sedes' : 'Ver toda la flota'}</Button>
+        <TrackingButton aria-pressed={follow} disabled={!device?.position} onClick={() => setFollow(v => !v)}>
+          <IconFocus2 size={16} aria-hidden="true" />{follow ? `Siguiendo ${device?.name || ''}` : 'Seguir camión'}
+        </TrackingButton>
+        <TrackingButton onClick={() => { setFollow(false); setFit(n => n + 1); }}>{pilotDeviceId ? 'Centrar camión y sedes' : 'Ver toda la flota'}</TrackingButton>
       </Group>}
       <Text size="xs" c="dimmed">{fleet ? `Consulta ${localTime(fleet.fetchedAt)}${config?.trackingPolicy ? ' · frecuencia según jornada REV' : ' · recepción automática'}` : 'Consultando flota…'}</Text>
     </Group>
@@ -327,7 +315,11 @@ export default function TrackingWorkspace({ readOnly = false, pilotDeviceId, loc
     <Stack gap="xs" style={{ minWidth: 0 }}>
         {journeyControls}
         {mapView}
-        {!liveView ? <div className={classes.legend}><span><i className={classes.key} style={{ borderColor: selectedId ? assetColor(selectedId) : undefined }} /> {activeMatch?.segments.length ? 'Recorrido ajustado a calles · estimado' : autoMatching && selectedCadence.roadMatching && config?.mapMatchingAvailable ? 'GPS sin ajuste · conexión no confirmada' : smoothRoute ? 'GPS simplificado' : 'GPS original'}</span><span>🟢 I · Inicio</span><span>🔴 F · Fin confirmado</span></div> : null}
+        {!liveView ? <div className={classes.legend}>
+          {activeMatch?.segments.length ? <span><i className={classes.key} style={{ borderColor: selectedId ? assetColor(selectedId) : undefined }} /> Ajustado a calles</span> : null}
+          <span><i className={`${classes.key} ${classes.rawKey}`} style={{ borderColor: selectedId ? assetColor(selectedId) : undefined }} /> {smoothRoute ? 'GPS sin ajuste a calles' : 'GPS original'}</span>
+          <span>🟢 I · Inicio</span><span>🔴 F · Fin confirmado</span>
+        </div> : null}
         {device?.position ? <Text size="xs" c="dimmed">GPS de {device.name}: {new Date(device.position.reportedAt).toLocaleString('es-CO', { timeZone: 'America/Bogota' })}
           {device.position.accuracyMeters !== null ? ` · precisión ±${Math.round(device.position.accuracyMeters)} m` : ''}
           {device.position.speedKph != null ? ` · ${device.position.speedKph} km/h` : ''}

@@ -1,6 +1,7 @@
 'use client';
 
 import { IconChevronLeft, IconChevronRight, IconRoute, IconTruck } from '@tabler/icons-react';
+import TrackingButton from './TrackingButton';
 import { assetColor } from './tracking-colors';
 import { localTime, type FleetDevice, type Journey } from './tracking-types';
 import classes from './TrackingMapControls.module.css';
@@ -14,11 +15,11 @@ export function TrackingVehicleSelector({ devices, selectedId, onSelect }: {
     <div className={classes.vehicles} role="group" aria-label="Seleccionar camión">
       {!devices?.length && <span role="status">{devices ? 'No hay camiones registrados.' : 'Cargando camiones…'}</span>}
       {devices?.map(device => (
-        <button className={classes.button} key={device.id} type="button" aria-pressed={device.id === selectedId}
+        <TrackingButton key={device.id} aria-pressed={device.id === selectedId}
           onClick={() => onSelect(device.id)}>
           <IconTruck size={19} color={assetColor(device.id)} aria-hidden="true" />
           {device.name}
-        </button>
+        </TrackingButton>
       ))}
     </div>
   );
@@ -40,25 +41,25 @@ export function TrackingJourneyControls({ open, available, journeys, selectedInd
 
   return (
     <div className={classes.journeys} role="group" aria-label="Recorridos en el mapa">
-      <button className={classes.button} type="button" aria-expanded={open} aria-controls={open ? 'map-journey-position' : undefined}
+      <TrackingButton aria-expanded={open} aria-controls={open ? 'map-journey-position' : undefined}
         disabled={!available && !open} onClick={onToggle}>
         <IconRoute size={19} aria-hidden="true" />
         {open ? 'Ocultar recorridos' : 'Ver recorridos'}
-      </button>
+      </TrackingButton>
       {open && (
         <div className={classes.navigation} id="map-journey-position">
-          <button className={classes.arrow} type="button" aria-label="Recorrido anterior" disabled={!previous}
+          <TrackingButton iconOnly aria-label="Recorrido anterior" disabled={!previous}
             onClick={() => previous && onSelect(previous.id)}>
             <IconChevronLeft size={20} aria-hidden="true" />
-          </button>
+          </TrackingButton>
           <div className={classes.position} role="status" aria-live="polite">
             <strong>{current ? `Recorrido ${selectedIndex + 1} de ${count}` : count ? `Todos los recorridos (${count})` : status}</strong>
             {current && <span>Inicio {localTime(current.startedAt)}{current.status === 'active' ? ' · En curso' : ''}</span>}
           </div>
-          <button className={classes.arrow} type="button" aria-label="Recorrido siguiente" disabled={!next}
+          <TrackingButton iconOnly aria-label="Recorrido siguiente" disabled={!next}
             onClick={() => next && onSelect(next.id)}>
             <IconChevronRight size={20} aria-hidden="true" />
-          </button>
+          </TrackingButton>
         </div>
       )}
     </div>

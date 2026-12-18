@@ -1,0 +1,50 @@
+.button {
+  --tracking-button-background: #fff;
+  --tracking-button-active-background: #e6fcf5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: none;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+  background-color: var(--tracking-button-background);
+  color: var(--mantine-color-text);
+  font: inherit;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:global([data-mantine-color-scheme='dark']) .button {
+  --tracking-button-background: #202b38;
+  --tracking-button-active-background: #123a37;
+}
+
+.button[aria-pressed='true'],
+.button[aria-expanded='true'] {
+  border-color: var(--mantine-color-teal-6);
+  background-color: var(--tracking-button-active-background);
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--mantine-color-teal-6);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--mantine-color-teal-6);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  cursor: default;
+  color: var(--mantine-color-dimmed);
+}
+
+.iconOnly {
+  width: 44px;
+  padding: 0;
+}

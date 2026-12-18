@@ -53,7 +53,13 @@ test('route controls enter from the map button, announce the current route, and 
   }
   const box = await render(h(Demo));
   assert.equal(buttons(box).length, 1);
+  assert.ok(button(box, 'Ver recorridos').classList.contains('button'));
   await act(() => button(box, 'Ver recorridos').click());
+  assert.equal(button(box, 'Ocultar recorridos').getAttribute('aria-expanded'), 'true');
+  for (const label of ['Recorrido anterior', 'Recorrido siguiente']) {
+    assert.ok(button(box, label).classList.contains('button'));
+    assert.ok(button(box, label).classList.contains('iconOnly'));
+  }
   assert.match(box.querySelector('[role=status]').textContent, /Recorrido 3 de 3/);
   assert.equal(button(box, 'Recorrido siguiente').disabled, true);
   await act(() => button(box, 'Recorrido anterior').click());
@@ -96,6 +102,7 @@ test('mobile leaves the truck selector and route navigation above the map and ke
   const navigation = box.querySelector('[aria-label="Recorridos en el mapa"]');
   assert.ok(navigation.compareDocumentPosition(area) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
   assert.equal(button(box, 'Camión 03').getAttribute('aria-pressed'), 'true');
+  assert.ok(button(box, 'Camión 03').classList.contains('button'));
   await act(() => button(box, 'Camión 04').click());
   assert.deepEqual(selected, [4]);
   assert.equal(box.querySelector('[role=tablist]'), null);

@@ -1,9 +1,9 @@
 'use client';
 
-import { CatalogSelect } from '@/components/catalog/CatalogSelect';
 import type { CSSProperties } from 'react';
-import { Accordion, Alert, Badge, Button, Group, Loader, Paper, SegmentedControl, Select, Stack, Switch, Text, Title } from '@mantine/core';
+import { Accordion, Alert, Badge, Group, Loader, Paper, SegmentedControl, Select, Stack, Switch, Text, Title } from '@mantine/core';
 import { IconChevronRight, IconClock, IconFocus2, IconRoute } from '@tabler/icons-react';
+import TrackingButton from './TrackingButton';
 import { assetColor } from './tracking-colors';
 import { localTime } from './tracking-types';
 import type { MapMatch, MatchingUsage, RouteHistory } from './tracking-types';
@@ -12,7 +12,6 @@ import classes from './TrackingWorkspace.module.css';
 type Props = {
  compact?:boolean;
  deviceId: number | null; deviceName?: string; history: RouteHistory | null; historyError: string | null;
- range: string | null; onRangeChange: (value: string | null) => void;
  date: string; dateOptions: { value: string; label: string }[]; onDateChange: (value: string) => void;
  selectedJourneyId: string | null; onSelectJourney: (id: string | null) => void; onFit: () => void; canFit: boolean;
  showTraceControls: boolean; roadMatching: boolean; matchingAvailable: boolean; autoMatching: boolean;
@@ -25,7 +24,7 @@ export default function JourneyHistoryPanel(p: Props) {
  const journeys = p.history?.journeys;
  const selected = journeys?.find(j => j.id === p.selectedJourneyId);
  const distance = selected?.distanceMeters ?? p.history?.distanceMeters;
- const journeyTime = p.range === 'today' ? localTime : dateTime;
+ const journeyTime = p.date === p.dateOptions[0]?.value ? localTime : dateTime;
  const color = p.deviceId ? assetColor(p.deviceId) : '#0f766e';
  return <Paper withBorder radius="md" className={`${classes.routePanel} ${p.compact?classes.routeCompact:''}`} component="section" aria-label="Historial de recorridos">
   <div className={classes.routeHeader}>
@@ -34,12 +33,12 @@ export default function JourneyHistoryPanel(p: Props) {
     <Text size="xs" c="dimmed">Consulta y selecciona un recorrido para verlo en el mapa.</Text>
    </div></Group>
    <div className={classes.routeFilters}>
-    <CatalogSelect label="Período" aria-label="Período del recorrido" value={p.range} onChange={p.onRangeChange} allowDeselect={false} catalogGroup="JOURNEY_PERIODS" />
-    {p.range === 'date' ? <Select className={classes.routeDate} label="Fecha" aria-label="Fecha del recorrido" value={p.date} data={p.dateOptions} searchable allowDeselect={false} onChange={value=>{if(value)p.onDateChange(value);}} /> : null}
+    <Select className={classes.routeDate} label="Fecha" aria-label="Fecha del recorrido" value={p.date} data={p.dateOptions} searchable allowDeselect={false}
+     onChange={value => { if (value) p.onDateChange(value); }} />
     <Select className={classes.routeSelector} label="Recorrido" aria-label="Seleccionar recorrido" value={selected?.id || 'all'} allowDeselect={false} disabled={!journeys?.length}
      onChange={value=>{if(value)p.onSelectJourney(value==='all'?null:value);}}
      data={[{value:'all',label:'Todos los recorridos'},...(journeys||[]).map((journey,index)=>({value:journey.id,label:`Recorrido ${index+1} · ${localTime(journey.startedAt)}${journey.status==='active'?' · En curso':''}`}))]} />
-    <Button variant="light" color="teal" leftSection={<IconFocus2 size={16}/>} disabled={!p.canFit} onClick={p.onFit}>Centrar recorrido</Button>
+    <TrackingButton disabled={!p.canFit} onClick={p.onFit}><IconFocus2 size={16} aria-hidden="true" />Centrar recorrido</TrackingButton>
    </div>
   </div>
   <div className={classes.routeToolbar}>
@@ -62,7 +61,7 @@ export default function JourneyHistoryPanel(p: Props) {
   </Stack> : null}
   <div className={classes.journeySection}>
    <Group justify="space-between" mb="xs" gap="xs"><Text fw={650} size="sm">Recorridos del período</Text>
-    {journeys && journeys.length > 0 ? <Button variant="subtle" size="xs" color="teal" disabled={!p.selectedJourneyId} onClick={()=>p.onSelectJourney(null)}>Ver todos</Button>:null}
+    {journeys && journeys.length > 0 ? <TrackingButton disabled={!p.selectedJourneyId} onClick={() => p.onSelectJourney(null)}>Ver todos</TrackingButton>:null}
    </Group>
    {!p.history && !p.historyError ? <Group className={classes.journeyEmpty} gap="sm"><Loader size="sm"/><Text size="sm" c="dimmed">Cargando recorridos…</Text></Group> : null}
    {journeys?.length ? <div className={classes.journeyList} aria-label="Recorridos disponibles">

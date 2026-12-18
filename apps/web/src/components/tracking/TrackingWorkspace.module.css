@@ -1,6 +1,7 @@
 .vehicleToolbar { min-width:0; flex:1 1 auto; }
 .legend { display:flex; gap:16px; flex-wrap:wrap; align-items:center; font-size:12px; }
 .key { display:inline-block; width:22px; border-top:3px solid #0f766e; margin-right:6px; vertical-align:middle; }
+.rawKey { opacity:.65; }
 
 .routePanel { overflow:hidden; }
 .routeHeader { display:flex;flex-wrap:wrap; justify-content:space-between; align-items:center; gap:20px; padding:22px 24px; }
