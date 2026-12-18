@@ -1,4 +1,6 @@
 .vehicles {
+  --vehicle-button-background: #fff;
+  --vehicle-button-selected-background: #e6fcf5;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -6,6 +8,11 @@
   overflow-x: auto;
   padding: 4px;
   scrollbar-width: thin;
+}
+
+:global([data-mantine-color-scheme='dark']) .vehicles {
+  --vehicle-button-background: #202b38;
+  --vehicle-button-selected-background: #123a37;
 }
 
 .vehicles span {
@@ -37,6 +44,14 @@
 .button[aria-expanded='true'] {
   border-color: var(--mantine-color-teal-6);
   background: var(--mantine-color-teal-light);
+}
+
+.vehicles .button {
+  background-color: var(--vehicle-button-background);
+}
+
+.vehicles .button[aria-pressed='true'] {
+  background-color: var(--vehicle-button-selected-background);
 }
 
 .button:hover:not(:disabled),
